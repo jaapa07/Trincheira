@@ -16,7 +16,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   inv: Slot[] = [{ id: 'pistol', ammo: Infinity }];
   weapon: Slot = this.inv[0];
   held?: Slot;
-  gun: Phaser.GameObjects.Image; recoil = 0; pose = 'fwd';
+  beam!: Phaser.GameObjects.Graphics; gun: Phaser.GameObjects.Image; recoil = 0; pose = 'fwd';
   grenades = 10; colete = false; nextShot = 0; nextBomb = 0; knifeUntil = 0; throwUntil = 0;
   dropUntil = 0; vehicle: any = null; lastCrate = { id: '', t: -99999 }; crouching = false; sweepT = 0;
   airJumps = 0; isVehicle = false; curLegs = 'stand'; wasOnGround = true; fallVy = 0; landUntil = 0; deathStart = 0;
@@ -28,6 +28,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     m.physics.add.existing(this);
     this.setOrigin(0.5, 1).setDepth(6);
     this.gun = m.add.image(x, y, 'guns', 'pistol').setOrigin(GX / HELD_W, GY / HELD_H).setDepth(6.05);
+    this.beam = m.add.graphics().setDepth(6.9);
     this.giveLoadout(1); this.colete = m.charIdx === 1;
     if (m.rank >= 7) this.setTint(0xffe07a); // general: uniforme dourado
     this.B.setSize(10, 24, false).setOffset(7, 4).setMaxVelocityY(MAX_FALL);
@@ -38,19 +39,20 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /** Coloca a arma na mão, depois da física, para não atrasar um quadro. */
   syncGun() {
     const g = this.gun, sp = this.frame.name === 'victory', show = this.visible && !this.dead && !(this.weapon.id === 'H' && this.m.T < this.knifeUntil);
-    g.setVisible(show); if (!show) return;
+    g.setVisible(show); this.beam.clear(); if (!show) return;
     const [x, y, a] = sp ? [11.6, 15.4, -28] : ARMPOSE[this.pose].gun!, b = sp ? 0 : legBob(this.curLegs), r = a * Math.PI / 180, f = this.facing;
     this.recoil *= 0.72;
-    g.setFrame(this.weapon.id).setFlipX(f < 0).setRotation(r * f).setAlpha(this.alpha);
+    g.setTexture(...(this.m.gunTex('guns', this.weapon.id) as [string, string])).setFlipX(f < 0).setRotation(r * f).setAlpha(this.alpha);
     g.setPosition(this.x + (x - 12 - Math.cos(r) * this.recoil) * f, this.y - 28 + y + b - Math.sin(r) * this.recoil);
+    if (!sp && this.m.def(this.weapon.id).beam && this.pose !== 'knife' && this.pose !== 'throw') { const q = this.muzzle(this.pose), n = 150; this.beam.lineStyle(0.8, 0xff3020, 0.5).lineBetween(q.x, q.y, q.x + Math.cos(q.a) * n, q.y + Math.sin(q.a) * n); }
   }
   giveLoadout(frac: number) {
     this.inv = [{ id: 'pistol', ammo: Infinity }];
-    for (const id of this.m.loadout ?? []) this.inv.push({ id, ammo: Math.ceil(WEAPONS[id].ammo * frac * this.m.mods.ammo) });
+    for (const id of this.m.loadout ?? []) this.inv.push({ id, ammo: Math.ceil(this.m.def(id).ammo * frac * this.m.mods.ammo) });
     this.weapon = this.inv[1] ?? this.inv[0];
   }
   /** Completa a munição das armas carregadas. */
-  refill() { for (const s of this.inv) if (s.id !== 'pistol') s.ammo = Math.max(s.ammo, Math.ceil((WEAPONS[s.id].ammo || 100) * this.m.mods.ammo)); }
+  refill() { for (const s of this.inv) if (s.id !== 'pistol') s.ammo = Math.max(s.ammo, Math.ceil((this.m.def(s.id).ammo || 100) * this.m.mods.ammo)); }
   /** Troca de arma: próxima da lista ou direto pelo número. */
   swapTo(i: number) {
     const s = this.inv[i]; if (!s || s === this.weapon) return;
@@ -58,7 +60,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.m.banner(WEAPONS[s.id].name, WEAPONS[s.id].color, 700); sfx.select();
   }
 
-  canBeHit() { return !this.dead && !this.vehicle && this.m.T >= this.invulnUntil && !this.m.missionDone; }
+  canBeHit() { return this.m.mode !== 'treino' && !this.dead && !this.vehicle && this.m.T >= this.invulnUntil && !this.m.missionDone; }
 
   tick(t: number, dt: number) {
     const m = this.m, I = m.in, B = this.B;
@@ -91,7 +93,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.crouching = onG && I.down;
     if (dir) this.facing = dir;
     if (I.lock && onG) dir = 0; // trava os pés: mira sem andar
-    const speed = (this.crouching ? 40 : RUN_V) * m.mods.speed;
+    const speed = (this.crouching ? 40 : RUN_V) * m.mods.speed * (m.def(this.weapon.id).run ?? 1);
     const target = dir * speed;
     if (m.weather === 'rain' && onG) B.setVelocityX(Phaser.Math.Linear(B.velocity.x, target, 0.08));
     else B.setVelocityX(target);
@@ -149,7 +151,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       sfx.knife();
       return;
     }
-    const def = WEAPONS[this.weapon.id];
+    const def = m.def(this.weapon.id);
     const mz = this.muzzle(aim);
     if (def.kind === 'melee') { this.hammer(t); return; }
     let a = mz.a;
@@ -158,7 +160,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.recoil = def.kind === 'rocket' || def.pellets ? 3.4 : def.kind === 'laser' ? 0.8 : 1.6;
     const rage = m.charIdx === 2 && t < m.rageUntil;
     this.nextShot = t + def.rate * m.mods.rate * (m.charIdx === 2 ? 0.82 : 1) * (rage ? 0.5 : 1);
-    if (this.weapon.id !== 'pistol' && !rage) {
+    if (this.weapon.id !== 'pistol' && !rage && m.mode !== 'treino' && !(def.save && Math.random() < def.save)) {
       this.weapon.ammo--;
       if (this.weapon.ammo <= 0) { this.inv = this.inv.filter((s) => s !== this.weapon); this.weapon = this.inv[this.inv.length - 1]; m.banner('SEM MUNICAO', 0xc0c0c0, 900); }
     }
@@ -191,7 +193,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   setWeapon(id: string, ammo?: number, until?: number) {
     if (until) { if (!this.weapon.until) this.held = this.weapon; this.weapon = { id, ammo: Infinity, until }; return; } // temporária (martelo): não ocupa espaço
     if (id === 'pistol') { this.weapon = this.inv[0]; return; }
-    const n = ammo ?? Math.ceil(WEAPONS[id].ammo * this.m.mods.ammo), has = this.inv.find((s) => s.id === id);
+    const n = ammo ?? Math.ceil(this.m.def(id).ammo * this.m.mods.ammo), has = this.inv.find((s) => s.id === id);
     if (has) { has.ammo += n; this.weapon = has; return; }
     const s = { id, ammo: n };
     if (this.inv.length < MAX_SLOTS) this.inv.push(s);

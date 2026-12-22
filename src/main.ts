@@ -15,6 +15,7 @@ import { NameEntry } from './scenes/NameEntry';
 import { GameOver } from './scenes/GameOver';
 import { Career, Modes } from './scenes/Modes';
 import { Cards } from './scenes/Cards';
+import { Workshop } from './scenes/Workshop';
 import { Debrief } from './scenes/Debrief';
 
 // O canvas tem R pixels por unidade lógica (608×448 a 1216×896, conforme a tela).
@@ -34,7 +35,7 @@ const game = new Phaser.Game({
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: GRAVITY }, debug: false } },
   scale: { mode: Phaser.Scale.NONE, autoCenter: Phaser.Scale.NO_CENTER, zoom: zoom() },
   input: { gamepad: true },
-  scene: [Boot, Title, CharSelect, Arsenal, Mission, HUD, Results, NameEntry, GameOver, Modes, Career, Cards, Debrief],
+  scene: [Boot, Title, CharSelect, Arsenal, Mission, HUD, Results, NameEntry, GameOver, Modes, Career, Cards, Debrief, Workshop],
 });
 
 // Aparelho lento: se o jogo não segura a taxa de quadros, a resolução do canvas cai um degrau (até 2).

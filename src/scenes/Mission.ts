@@ -17,8 +17,10 @@ import { Pickup, Tatu, Dog } from '../entities/misc';
 import { Boss } from '../entities/boss';
 import { WDef } from '../data/weapons';
 import { buildLevel, WORLD_W, ARENA_X } from '../data/level1';
-import { buildHorde, restock, waveSpawns } from '../data/horde';
+import { buildHorde, buildRange, restock, waveSpawns } from '../data/horde';
 import { baseMods, Card, CARDS, daySeed, HEROES, Mode, Mods, rankNow, Report, todayMutators } from '../data/meta';
+import { Build, GunDef, gunDef, savedBuilds } from '../data/parts';
+import { gunTex } from '../gfx/parts';
 import { Drone } from '../entities/drone';
 import { rng } from '../util/rng';
 
@@ -35,6 +37,7 @@ export class Mission extends Phaser.Scene {
   charIdx = 0;
   // variedade entre partidas: modo, cartas, fúria (ver data/meta.ts)
   mode: Mode = 'campanha'; mods: Mods = baseMods(); taken: Record<string, number> = {}; pendingCards = 0; rerolls = 0; rand: () => number = Math.random;
+  builds: Record<string, Build> = {}; defs: Record<string, GunDef> = {}; trial: any = null; damageLog: [number, number][] = []; elites = 0;
   mut: string[] = []; scoreMul = 1; fury = 0; rageUntil = 0; kills = 0; fused = false; wave = 0; cleared = 0; nextWaveAt = 0; nextRoll = 0; drones: Drone[] = []; rank = 0;
 
   loadout: string[] = []; depth3!: Depth; floor!: Plane; water!: Plane;
@@ -63,7 +66,9 @@ export class Mission extends Phaser.Scene {
       hiddenPlatforms: [], bannerObj: null, overlayTexts: [],
       mods: baseMods(), taken: {}, pendingCards: 0, scoreMul: 1, fury: 0, rageUntil: 0, kills: 0, fused: false, wave: 0, cleared: 0, nextWaveAt: 0, nextRoll: 0, drones: [], stopUntil: 0, hsPaused: false,
     });
-    this.mode = this.registry.get('mode') ?? 'campanha'; this.rank = rankNow();
+    this.mode = this.registry.get('mode') ?? 'campanha';
+    this.elites = 0; this.damageLog = []; this.trial = data?.trial ?? null; this.builds = savedBuilds(); this.defs = {};
+    if (this.trial) this.builds[this.trial.gun] = this.trial.build; this.rank = rankNow();
     const daily = this.mode === 'diario';
     this.mut = daily ? todayMutators().map((q) => q.id) : [];
     this.rand = daily ? rng(daySeed() + 7) : Math.random; // no desafio, as cartas do dia também são as mesmas
@@ -71,7 +76,7 @@ export class Mission extends Phaser.Scene {
     this.rerolls = this.rank >= 2 ? 1 : 0;
     if (this.rank >= 4) this.fury = 0.5;
     if (this.rank >= 5) this.lives++;
-    if (this.rank >= 6) this.pendingCards = 1;
+    if (this.rank >= 6 && this.mode !== 'treino') this.pendingCards = 1;
     if (this.mut.includes('fragil')) this.lives = 0;
     if (this.mut.includes('polvora')) this.mods.boom = 0.35;
     this.cravoHelmetLost = !!this.registry.get('cravoHelmetLost');
@@ -112,7 +117,8 @@ export class Mission extends Phaser.Scene {
     this.solids = g(); this.platforms = g(); this.targets = g(); this.pBullets = g(); this.eBullets = g();
     this.pickups = g(); this.grenades = g(); this.misc = g(); this.hazP = g(); this.hazE = g(); this.fxPhys = g();
 
-    this.levelEvents = this.mode === 'horda' ? buildHorde(this) : buildLevel(this);
+    this.levelEvents = this.mode === 'treino' ? buildRange(this) : this.mode === 'horda' ? buildHorde(this) : buildLevel(this);
+    if (this.mode === 'treino') { this.locked = true; }
     if (this.mode === 'horda') { this.locked = true; this.nextWaveAt = 2700; }
     if (this.mut.includes('elite')) for (const e of this.targets.getChildren().slice() as any[]) if (e instanceof Soldier) this.maybeElite(e);
     this.hostagesTotal = this.targets.getChildren().filter((e: any) => e.isHostage).length;
@@ -168,9 +174,9 @@ export class Mission extends Phaser.Scene {
 
     // intro
     this.introUntil = 2600;
-    const t1 = T(this, W / 2, 70, { campanha: 'MISSAO 1', horda: 'HORDA', diario: 'DESAFIO' }[this.mode], 0xffe040, 2).setOrigin(0.5).setScrollFactor(0).setDepth(30);
+    const t1 = T(this, W / 2, 70, { campanha: 'MISSAO 1', horda: 'HORDA', diario: 'DESAFIO', treino: 'TESTE' }[this.mode], 0xffe040, 2).setOrigin(0.5).setScrollFactor(0).setDepth(30);
     t1.x = -80; this.tweens.add({ targets: t1, x: W / 2, duration: 450, ease: 'Back.Out' });
-    const t2 = T(this, W / 2, 92, this.mode === 'horda' ? 'SOBREVIVA AS ONDAS' : this.mode === 'diario' ? todayMutators().map((q) => q.name).join(' + ') : 'MANGUE DE SAL', 0xffffff).setOrigin(0.5).setScrollFactor(0).setDepth(30);
+    const t2 = T(this, W / 2, 92, this.mode === 'treino' ? 'PAUSA = VOLTAR A OFICINA' : this.mode === 'horda' ? 'SOBREVIVA AS ONDAS' : this.mode === 'diario' ? todayMutators().map((q) => q.name).join(' + ') : 'MANGUE DE SAL', 0xffffff).setOrigin(0.5).setScrollFactor(0).setDepth(30);
     this.time.delayedCall(1700, () => { t1.setText('INICIAR!'); t2.destroy(); });
     this.time.delayedCall(2600, () => t1.destroy());
 
@@ -354,19 +360,23 @@ export class Mission extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------- tiros
-  fireWeapon(x: number, y: number, a: number, base: WDef) {
+  /** Arma com as peças da Oficina já somadas. */
+  def(id: string): GunDef { return (this.defs[id] ??= gunDef(id, this.builds[id])); }
+  gunTex(kind: 'guns' | 'gunIcon', id: string) { return gunTex(this, kind, id, this.builds[id]); }
+  fireWeapon(x: number, y: number, a: number, base: GunDef) {
     const q = this.mods, more = q.extra * (base.pellets ? 2 : 1);
-    const def: WDef = { ...base, dmg: base.dmg * q.dmg, pierce: (base.pierce ?? 0) + q.pierce, pellets: (base.pellets ?? 1) + more, arc: base.arc ?? 5 * more };
+    const def: GunDef = { ...base, dmg: base.dmg * q.dmg, pierce: (base.pierce ?? 0) + q.pierce, pellets: (base.pellets ?? 1) + more, arc: base.arc ?? 5 * more };
     const n = def.pellets!;
     for (let i = 0; i < n; i++) {
       const aa = n > 1 ? a + (i / (n - 1) - 0.5) * ((def.arc ?? 0) * Math.PI / 180) : a;
-      this.spawnShot(x, y, aa, def);
+      if (def.twin) for (const o of [-2.4, 2.4]) this.spawnShot(x - Math.sin(aa) * o, y + Math.cos(aa) * o, aa, def); // cano duplo: tiros paralelos
+      else this.spawnShot(x, y, aa, def);
     }
     this.muzzle(x, y, a);
     if (def.kind === 'bullet') this.casing(x - Math.cos(a) * 8, y - 2, Math.cos(a) >= 0 ? 1 : -1);
     if (def.kind === 'flame') sfx.flame(); else if (def.kind === 'rocket') sfx.rocket(); else if (def.kind === 'laser') sfx.laser(); else sfx.shot();
   }
-  spawnShot(x: number, y: number, a: number, def: Partial<WDef>) {
+  spawnShot(x: number, y: number, a: number, def: Partial<GunDef>) {
     let tex = def.tex ?? 'bullet';
     if (def.kind === 'flame') tex = 'flame';
     if (def.kind === 'rocket') tex = 'rocket';
@@ -384,6 +394,9 @@ export class Mission extends Phaser.Scene {
       s.life = 900;
     }
     if (def.incendiary) s.setTint(0xff8040);
+    if (def.reach && s.kind !== 'flame') s.life = 1000 * def.reach * 380 / sp;
+    s.seek = def.seek ?? 0; s.burn = def.burn ?? 0.35;
+    if (def.crit && Math.random() < def.crit) { s.dmg *= 3; s.setTint(0xffff60); s.setScale(s.scaleX * 1.5, s.scaleY * 1.5); }
     s.launch(Math.cos(a) * sp, Math.sin(a) * sp);
     this.pBullets.add(s);
     return s;
@@ -458,7 +471,7 @@ export class Mission extends Phaser.Scene {
   onKilled(e: any, src?: any) {
     this.neutralize(e);
     if (e.isEnemy) {
-      this.kills++; this.gainFury(1 / 18);
+      this.kills++; if (e.elite) this.elites++; this.gainFury(1 / 18);
       if (Math.random() < Math.min(0.6, this.mods.boom)) this.time.delayedCall(90, () => this.explode(e.x, e.y - 10, 16, 2, 'p'));
       // Pânico em cadeia (GDD 15.3)
       if (this.T - this.comboLast <= 1500) this.combo++; else this.combo = 1;
@@ -602,6 +615,7 @@ export class Mission extends Phaser.Scene {
     this.in = this.inp.read();
 
     if (this.continueT >= 0) { this.updateContinue(dt); return; }
+    if (this.in.pauseP && this.mode === 'treino') { this.scene.stop('HUD'); this.registry.set('mode', 'campanha'); this.scene.start('Workshop', { back: true, trial: this.trial?.build }); return; }
     if (this.in.pauseP) {
       this.paused = !this.paused;
       music.duck(this.paused);
@@ -659,7 +673,7 @@ export class Mission extends Phaser.Scene {
     }
 
     // cronômetro (0 → Caçador, GDD 15.9)
-    if (t > this.introUntil && !this.missionDone && this.mode !== 'horda') {
+    if (t > this.introUntil && !this.missionDone && this.mode !== 'horda' && this.mode !== 'treino') {
       this.timerAcc += dt * (this.mut.includes('pressa') ? 2 : 1);
       if (this.timerAcc >= 4000) {
         this.timerAcc -= 4000;
@@ -769,7 +783,7 @@ export class Mission extends Phaser.Scene {
     for (const e of this.targets.getChildren() as any[]) if (e.lockTag && e.alive && !e.neutralized && !e.para) e.x = Phaser.Math.Clamp(e.x, this.camX - 22, this.camX + W + 22);
   }
   report(win: boolean): Report {
-    return { mode: this.mode, score: this.score, kills: this.kills, wave: this.cleared, win, char: this.charIdx, combo: this.maxCombo, continues: this.continues, deaths: this.deaths, freed: this.hostagesFreed,
+    return { mode: this.mode, score: this.score, kills: this.kills, wave: this.cleared, win, char: this.charIdx, combo: this.maxCombo, continues: this.continues, elites: this.elites, deaths: this.deaths, freed: this.hostagesFreed,
       total: this.hostagesTotal, usedKnife: this.usedKnife, usedVehicle: this.usedVehicle, fused: this.fused, cards: Object.values(this.taken).reduce((a, b) => a + b, 0) };
   }
   gameOver() { this.scene.stop('HUD'); this.scene.start('GameOver', this.report(false)); }

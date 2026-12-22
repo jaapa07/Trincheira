@@ -19,7 +19,7 @@ export class Debrief extends Phaser.Scene {
     T(this, W / 2, 16, 'RELATORIO', 0xffe040, 2).setOrigin(0.5);
     const line = r.mode === 'horda' ? `ONDAS VENCIDAS ${r.wave}${res.record ? '  RECORDE!' : `  RECORDE ${res.save.bestWave}`}` : r.mode === 'diario' ? `MELHOR DE HOJE ${res.save.daily.best}` : r.win ? 'MISSAO CUMPRIDA' : 'A DRAGA AINDA ESTA DE PE';
     T(this, W / 2, 38, line, 0xffffff).setOrigin(0.5);
-    T(this, W / 2, 52, `ABATES ${r.kills}  CARTAS ${r.cards}  COMBO X${r.combo}`, 0xa8c8e8).setOrigin(0.5);
+    T(this, W / 2, 52, `ABATES ${r.kills}  CARTAS ${r.cards}  COMBO X${r.combo}  SUCATA +${res.scrap}`, 0xa8c8e8).setOrigin(0.5);
     this.lv = T(this, W / 2, 74, '', 0x80ff80, 2).setOrigin(0.5);
     this.g = this.add.graphics(); this.tx = T(this, W / 2, 102, '', 0xffc030).setOrigin(0.5);
     const up = rankOf(res.save.xp), next = RANKS[up + 1];

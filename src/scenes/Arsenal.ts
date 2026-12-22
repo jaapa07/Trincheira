@@ -6,6 +6,8 @@ import { kitOn } from '../gfx/kit';
 import { Inp } from '../util/input';
 import { okKey } from '../util/touch';
 import { sfx } from '../audio/sfx';
+import { Build, savedBuilds } from '../data/parts';
+import { gunTex } from '../gfx/parts';
 import { rankNow } from '../data/meta';
 import { WEAPONS } from '../data/weapons';
 
@@ -24,10 +26,10 @@ const SLICES = 12;
 /** Arsenal: escolha de duas armas antes da missão, com a arma girando em 3D. */
 export class Arsenal extends Phaser.Scene {
   inp!: Inp; char = 0; sel = 0; picked: string[] = []; left = 25; done = false; t = 0;
-  cards: any[] = []; big: Phaser.GameObjects.Image[] = []; tx: any = {}; g!: Phaser.GameObjects.Graphics;
+  builds: Record<string, Build> = {}; cards: any[] = []; big: Phaser.GameObjects.Image[] = []; tx: any = {}; g!: Phaser.GameObjects.Graphics;
   constructor() { super('Arsenal'); }
   create(d: any) {
-    hdCam(this); PICKS = rankNow() >= 3 ? 3 : 2; // a patente de sargento libera a terceira arma
+    this.builds = savedBuilds(); hdCam(this); PICKS = rankNow() >= 3 ? 3 : 2; // a patente de sargento libera a terceira arma
     this.inp = new Inp(this); this.inp.read(); // descarta o botão que ainda está apertado
     Object.assign(this, { char: d?.char ?? 0, sel: 0, picked: [], left: 25, done: false, t: 0, cards: [], big: [] });
     this.add.image(0, 0, 'sky').setOrigin(0).setTint(0x504878);
@@ -44,7 +46,7 @@ export class Arsenal extends Phaser.Scene {
     this.g = this.add.graphics();
     IDS.forEach((id, i) => {
       const x = 32 + i * 48, bg = this.add.rectangle(x, 158, 44, 40, 0x241c48, 0.9);
-      const icon = this.add.image(x, 154, 'gunIcon', id).setScale(kitOn() ? 2 : 1.5);
+      const icon = this.add.image(x, 154, ...gunTex(this, 'gunIcon', id, this.builds[id])).setScale(kitOn() ? 2 : 1.5);
       const n = T(this, x, 171, id, WEAPONS[id].color).setOrigin(0.5), tag = T(this, x + 15, 145, '', 0x80ff80).setOrigin(0.5);
       this.cards.push({ bg, icon, n, tag });
     });
@@ -87,7 +89,7 @@ export class Arsenal extends Phaser.Scene {
     const a = Math.sin(this.t / 1100) * 0.95, bob = Math.sin(this.t / 600) * 2;
     this.big.forEach((b, i) => {
       const z = (i / (SLICES - 1) - 0.5) * 12, front = i === SLICES - 1, q = 0.36 + (i / SLICES) * 0.26;
-      b.setFrame(id).setPosition(92 + Math.sin(a) * z, 74 + bob - z * 0.22).setScale(Math.cos(a) * 1.55, 1.55);
+      b.setTexture(...gunTex(this, 'gunBig', id, this.builds[id])).setPosition(92 + Math.sin(a) * z, 74 + bob - z * 0.22).setScale(Math.cos(a) * 1.55, 1.55);
       if (front) b.clearTint(); else b.setTint(Phaser.Display.Color.GetColor(255 * q, 240 * q, 285 * q));
     });
     const g = this.g.clear(), bars = [f.dano, f.cad, f.alc, w.ammo >= 200 ? 5 : 2];

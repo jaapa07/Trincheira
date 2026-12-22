@@ -30,25 +30,26 @@ export class Modes extends Phaser.Scene {
       ['CAMPANHA', 0xffc030, 'MISSAO 1: MANGUE DE SAL', 'GANHE UMA CARTA A CADA EMBOSCADA'],
       ['HORDA', 0xff6050, 'ONDAS SEM FIM, UMA CARTA POR ONDA', s.bestWave ? `SEU RECORDE: ${s.bestWave} ONDAS` : 'ATE ONDE VOCE AGUENTA?'],
       ['DESAFIO DO DIA', 0x60d0ff, `${mut[0].name} + ${mut[1].name}`, best ? `SEU MELHOR HOJE: ${best}` : 'PONTOS X1.5  MUDA TODO DIA'],
+      ['OFICINA', 0xff9a40, 'MONTE SUA ARMA PECA A PECA', `SUCATA: ${s.scrap}`],
       ['CARREIRA', 0x80ff80, `${RANKS[rankOf(s.xp)].n}  ${s.xp} XP`, `MEDALHAS ${s.medals.length}/${MEDALS.length}`],
     ];
     items.forEach(([n, c, a, b], i) => {
-      const y = 46 + i * 43;
-      this.rows.push(this.add.rectangle(W / 2, y, 284, 39, 0x241c48, 0.9));
-      T(this, 18, y - 15, n, c); T(this, 18, y - 3, a, 0xffffff); T(this, 18, y + 8, b, 0xa8a8c8);
+      const y = 44 + i * 34;
+      this.rows.push(this.add.rectangle(W / 2, y, 284, 30, 0x241c48, 0.9));
+      T(this, 18, y - 11, n, c); T(this, 18, y + 3, a, 0xffffff); T(this, W - 18, y - 11, b, 0xa8a8c8).setOrigin(1, 0);
     });
     T(this, W / 2, 214, `^ _ ESCOLHER   ${okKey()} CONFIRMAR`, 0xc0c0c0).setOrigin(0.5);
-    this.input.on('pointerdown', (p: any) => { const i = Math.round((p.y / R - 46) / 43); if (i >= 0 && i < 4) { this.sel = i; this.go(); } });
+    this.input.on('pointerdown', (p: any) => { const i = Math.round((p.y / R - 44) / 34); if (i >= 0 && i < 5) { this.sel = i; this.go(); } });
   }
   go() {
     if (this.done) return; this.done = true; sfx.crate();
     if (this.sel < 3) this.registry.set('mode', (['campanha', 'horda', 'diario'] as Mode[])[this.sel]);
-    this.time.delayedCall(180, () => this.scene.start(this.sel === 3 ? 'Career' : 'CharSelect'));
+    this.time.delayedCall(180, () => this.scene.start(this.sel === 3 ? 'Workshop' : this.sel === 4 ? 'Career' : 'CharSelect'));
   }
   update() {
     const I = this.inp.read(); if (this.done) return;
-    if (I.upP) { this.sel = (this.sel + 3) % 4; sfx.select(); }
-    if (I.downP) { this.sel = (this.sel + 1) % 4; sfx.select(); }
+    if (I.upP) { this.sel = (this.sel + 4) % 5; sfx.select(); }
+    if (I.downP) { this.sel = (this.sel + 1) % 5; sfx.select(); }
     this.rows.forEach((r, i) => r.setStrokeStyle(i === this.sel ? 2 : 1, i === this.sel ? 0xffe040 : 0x7868b0).setFillStyle(i === this.sel ? 0x40307c : 0x241c48, 0.92));
     if (I.startP || I.fireP || I.jumpP) this.go();
   }

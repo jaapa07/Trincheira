@@ -5,7 +5,7 @@ import { sfx } from '../audio/sfx';
 export class Shot extends Phaser.Physics.Arcade.Sprite {
   m: any; owner: 'p' | 'e' = 'p'; dmg = 1; pierce = 0; hitSet = new Set<any>(); kind = 'bullet';
   born: number; life = 2000; homing = false; cluster = false; napalm = false; incendiary = false;
-  ricochet = 0; explodeR = 0; shardSplit = false; noSolid = false; windy = false; keepRot = false;
+  ricochet = 0; explodeR = 0; shardSplit = false; seek = 0; burn = 0.35; noSolid = false; windy = false; keepRot = false;
   growFlame = false; nextTrail = 0; onLand: ((s: Shot) => void) | null = null;
 
   constructor(m: any, x: number, y: number, tex: string) {
@@ -30,6 +30,10 @@ export class Shot extends Phaser.Physics.Arcade.Sprite {
     if (this.x < m.camX - 40 || this.x > m.camX + W + 40 || this.y < -120 || this.y > H + 40) { this.destroy(); return; }
     if (this.kind === 'rocket' && t > this.nextTrail) { this.nextTrail = t + 45; m.smokePuff(this.x - Math.cos(this.rotation) * 6, this.y - Math.sin(this.rotation) * 6); }
     if (this.growFlame) this.setScale(0.6 + (age / this.life) * 0.8);
+    if (this.seek && this.kind !== 'rocket') {
+      const e = m.nearestEnemy(this.x, this.y, 130, (q: any) => !this.hitSet.has(q));
+      if (e) { const v = this.B.velocity, sp = v.length(), a = Phaser.Math.Angle.RotateTo(Math.atan2(v.y, v.x), Math.atan2(e.cy() - this.y, e.x - this.x), this.seek * dt / 1000); this.B.setVelocity(Math.cos(a) * sp, Math.sin(a) * sp); this.setRotation(a); }
+    }
     if (this.windy) this.B.setAccelerationX(m.wind);
     if (this.kind === 'rocket' && this.owner === 'p') {
       const tgt = m.nearestEnemy(this.x, this.y, 220);
@@ -54,7 +58,7 @@ export class Shot extends Phaser.Physics.Arcade.Sprite {
     this.hitSet.add(t);
     if (this.owner === 'p' && t.isEnemy && !t.isBoss && t.hp > this.dmg && Math.random() < this.m.mods.ice) t.freeze(1600);
     t.hurt(this.dmg, { kind: this.kind === 'flame' ? 'fire' : this.kind, x: this.x, y: this.y, shot: this });
-    if (this.incendiary && Math.random() < 0.35) this.m.firePatch(t.x, t.y - 4);
+    if (this.incendiary && Math.random() < this.burn) this.m.firePatch(t.x, t.y - 4);
     if (this.shardSplit) {
       for (const a of [-60, -90, -120]) {
         const s = new Shot(this.m, this.x, this.y, 'shard');

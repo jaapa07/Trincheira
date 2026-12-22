@@ -46,7 +46,7 @@ export async function loadKit(scene: Phaser.Scene) {
 
 type Ctx = CanvasRenderingContext2D;
 /** Cria a textura em grade; cada quadro mede w×h na lógica, com folga px/py desenhada em volta. */
-function grid(scene: Phaser.Scene, key: string, w: number, h: number, px: number, py: number, names: string[], draw: (c: Ctx, n: string) => void) {
+export function grid(scene: Phaser.Scene, key: string, w: number, h: number, px: number, py: number, names: string[], draw: (c: Ctx, n: string) => void) {
   const fw = (w + 2 * px) * K, fh = (h + 2 * py) * K, cols = Math.max(1, Math.min(names.length, Math.floor(2048 / fw)));
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const tex = scene.textures.createCanvas(key, cols * fw, Math.ceil(names.length / cols) * fh)!, c = tex.getContext();

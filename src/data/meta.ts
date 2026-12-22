@@ -2,7 +2,7 @@ import { rng } from '../util/rng';
 
 // Tudo que faz uma partida ser diferente da outra: heróis, cartas, modos, carreira e medalhas.
 
-export type Mode = 'campanha' | 'horda' | 'diario';
+export type Mode = 'campanha' | 'horda' | 'diario' | 'treino';
 
 // ------------------------------------------------------------ heróis (mesma ordem de CHARS_DEF)
 export const HEROES = [
@@ -75,7 +75,7 @@ export const RANKS = [
 export const rankOf = (xp: number) => { let i = 0; while (i + 1 < RANKS.length && xp >= RANKS[i + 1].xp) i++; return i; };
 
 export interface Report {
-  mode: Mode; score: number; kills: number; wave: number; win: boolean; char: number; combo: number; continues: number;
+  mode: Mode; score: number; kills: number; wave: number; win: boolean; char: number; combo: number; continues: number; elites: number;
   deaths: number; freed: number; total: number; usedKnife: boolean; usedVehicle: boolean; fused: boolean; cards: number;
 }
 export const MEDALS: { id: string; n: string; ok: (r: Report, s: Save) => boolean }[] = [
@@ -96,20 +96,24 @@ export const MEDALS: { id: string; n: string; ok: (r: Report, s: Save) => boolea
 ];
 
 // ------------------------------------------------------------ dados salvos no aparelho
-export interface Save { xp: number; medals: string[]; wins: number[]; bestWave: number; daily: { day: string; best: number } }
+export interface Save { xp: number; medals: string[]; wins: number[]; bestWave: number; daily: { day: string; best: number }; scrap: number; parts: string[]; builds: Record<string, any> }
 const KEY = 'trincheira-zero-carreira';
 export function loadSave(): Save {
-  const s: Save = { xp: 0, medals: [], wins: [], bestWave: 0, daily: { day: '', best: 0 } };
+  const s: Save = { xp: 0, medals: [], wins: [], bestWave: 0, daily: { day: '', best: 0 }, scrap: 200, parts: [], builds: {} }; // 200 de sucata para já montar as primeiras peças
   try {
     const r = JSON.parse(localStorage.getItem(KEY) || '{}');
     if (Number.isFinite(r.xp)) s.xp = r.xp;
     if (Number.isFinite(r.bestWave)) s.bestWave = r.bestWave;
     if (Array.isArray(r.medals)) s.medals = r.medals;
     if (Array.isArray(r.wins)) s.wins = r.wins;
+    if (Number.isFinite(r.scrap)) s.scrap = r.scrap;
+    if (Array.isArray(r.parts)) s.parts = r.parts;
+    if (r.builds && typeof r.builds === 'object') s.builds = r.builds;
     if (r.daily && Number.isFinite(r.daily.best)) s.daily = r.daily;
   } catch (e) { /* save ilegível: começa do zero */ }
   return s;
 }
+export function writeSave(s: Save) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* sem armazenamento */ } }
 export const rankNow = () => rankOf(loadSave().xp);
 /** Fecha a partida: soma experiência, confere medalhas e recordes. */
 export function settle(r: Report) {
@@ -125,6 +129,7 @@ export function settle(r: Report) {
   }
   const news = MEDALS.filter((m) => !s.medals.includes(m.id) && m.ok(r, s));
   s.medals.push(...news.map((m) => m.id));
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* sem armazenamento */ }
-  return { save: s, before, gain, news, record };
+  const scrap = Math.floor(r.kills / 2) + r.elites * 3 + r.freed * 3 + r.wave * 4 + (r.win ? 40 : 0);
+  s.scrap += scrap; writeSave(s);
+  return { save: s, before, gain, scrap, news, record };
 }

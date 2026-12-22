@@ -1,13 +1,20 @@
 import { GROUND_Y } from '../config';
+import { Dummy } from '../entities/dummy';
 import { Barrel, Hostage } from '../entities/misc';
 
 /** Arena da Horda: uma tela, duas passarelas. */
-export function buildHorde(m: any) {
+export function buildHorde(m: any, barrel = true) {
   m.addGround(-200, 900);
   m.decor(250, 'shack');
   m.addPlatform(26, 146, 78); m.stilt(34, 152); m.stilt(94, 152);
   m.addPlatform(200, 146, 78); m.stilt(208, 152); m.stilt(268, 152);
-  new Barrel(m, 152, GROUND_Y, 'red');
+  if (barrel) new Barrel(m, 152, GROUND_Y, 'red');
+  return [];
+}
+/** Campo de testes da Oficina: a mesma arena, com alvos que não morrem. */
+export function buildRange(m: any) {
+  buildHorde(m, false);
+  new Dummy(m, 170, GROUND_Y); new Dummy(m, 262, GROUND_Y); new Dummy(m, 222, 146);
   return [];
 }
 /** Composição da onda n (1, 2, 3...). Cresce para sempre; a cada 5, um Caçador. */

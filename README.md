@@ -12,6 +12,7 @@ música e os efeitos sonoros também são gerados por código.
 - **Campanha**: vencer uma emboscada dá uma carta de melhoria (14 cartas, acumuláveis).
 - **Horda**: ondas sem fim, uma carta por onda, Caçador a cada 5.
 - **Desafio do dia**: dois modificadores que mudam todo dia, iguais para todos.
+- **Oficina**: 4 encaixes por arma (cano, mira, pente e coronha), 12 peças que aparecem na arma, 5 níveis de potência e um campo de testes grátis. Peças custam sucata, ganha jogando.
 - **Carreira**: 8 patentes com recompensas e 14 medalhas, salvas no aparelho.
 - **Heróis diferentes**: cada um tem uma vantagem fixa e uma Fúria (tecla F, RT ou botão FURIA).
 - **Inimigos de elite**: blindado (azul), veloz (amarelo) e bomba (vermelho, explode ao cair).

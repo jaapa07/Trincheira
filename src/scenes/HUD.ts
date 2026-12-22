@@ -61,12 +61,14 @@ export class HUD extends Phaser.Scene {
     const w = WEAPONS[p.weapon.id];
     const ammo = p.weapon.id === 'pistol' ? '~' : p.weapon.until ? String(Math.ceil((p.weapon.until - m.T) / 1000)) + 'S' : String(p.weapon.ammo);
     this.tx.ammo.setText(`MUN ${ammo} GRN ${p.grenades}`);
-    const horde = m.mode === 'horda';
-    this.tx.timer.setX(horde ? 178 : W / 2).setScale(horde ? 1 : 2).setText(horde ? 'ONDA ' + Math.max(1, m.wave) : String(m.timer).padStart(2, '0')).setTint(!horde && m.timer <= 10 ? 0xff4040 : 0xffffff);
+    const range = m.mode === 'treino', horde = m.mode === 'horda' || range;
+    if (range) while (m.damageLog.length && m.damageLog[0][0] < m.T - 2000) m.damageLog.shift();
+    const dps = range ? m.damageLog.reduce((a: number, q: any) => a + q[1], 0) / 2 : 0;
+    this.tx.timer.setX(horde ? 178 : W / 2).setScale(horde ? 1 : 2).setText(range ? 'DANO/S ' + (Math.round(dps * 10) / 10) : horde ? 'ONDA ' + Math.max(1, m.wave) : String(m.timer).padStart(2, '0')).setTint(!horde && m.timer <= 10 ? 0xff4040 : 0xffffff);
     this.tx.p2.setText('INSERIR FICHA').setVisible(Math.floor(time / 500) % 2 === 0);
     this.tx.weapon.setText(w.name).setTint(w.color);
     this.tx.lives.setText(`1P=${m.lives}`);
-    this.tx.level.setText(horde ? 'HORDA' : m.mode === 'diario' ? 'DESAFIO' : `NIVEL-${DIFFICULTY}`);
+    this.tx.level.setText(range ? 'CAMPO DE TESTES' : horde ? 'HORDA' : m.mode === 'diario' ? 'DESAFIO' : `NIVEL-${DIFFICULTY}`);
     this.tx.credits.setText('CREDITOS ' + String(this.registry.get('credits') ?? 0).padStart(2, '0'));
 
     // ícone da arma + anel de fusão (5 s)
@@ -98,10 +100,10 @@ export class HUD extends Phaser.Scene {
       const q = p.inv[i], on = !!q && q === p.weapon;
       s.icon.setVisible(!!q).setAlpha(on ? 1 : 0.6); s.n.setVisible(!!q).setTint(on ? 0xffe040 : 0xa0a0c0);
       if (!q) return;
-      s.icon.setFrame(q.id); if (this.kit) s.icon.setScale(1.6).setX(s.x);
+      s.icon.setTexture(...(m.gunTex('gunIcon', q.id) as [string, string])); if (this.kit) s.icon.setScale(1.6).setX(s.x);
       this.g.fillStyle(on ? 0x503c90 : 0x140e2c, on ? 0.9 : 0.6).fillRect(s.x - 16, H - 31, 32, 18);
       this.g.lineStyle(1, on ? 0xffe040 : 0x6a5ca0, 1).strokeRect(s.x - 16, H - 31, 32, 18);
-      const full = WEAPONS[q.id].ammo || 100, f = q.id === 'pistol' ? 1 : Math.min(1, q.ammo / full);
+      const full = m.def(q.id).ammo || 100, f = q.id === 'pistol' ? 1 : Math.min(1, q.ammo / full);
       this.g.fillStyle(f < 0.25 ? 0xff4040 : 0x60e080, 1).fillRect(s.x - 15, H - 15, 30 * f, 1);
     });
 
