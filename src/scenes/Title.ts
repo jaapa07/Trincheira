@@ -2,6 +2,7 @@ import { isTouchDevice } from '../util/touch';
 import Phaser from 'phaser';
 import { W, H } from '../config';
 import { T } from '../gfx/font';
+import { farLayer, scrollFar } from '../gfx/kit';
 import { hdCam, scrollTile, tile } from '../gfx/hd';
 import { music } from '../audio/music';
 import { Inp } from '../util/input';
@@ -16,13 +17,13 @@ export class Title extends Phaser.Scene {
     hdCam(this);
     this.inp = new Inp(this);
     this.add.image(0, 0, 'sky').setOrigin(0);
-    this.far = tile(this, 0, 60, W, 128, 'far');
+    this.far = farLayer(this);
     tile(this, 0, 158, W, 40, 'waterbg');
     this.glints = tile(this, SUN.x - 20, 159, 40, 32, 'glints').setBlendMode('ADD').setAlpha(0.7);
     this.mid2 = tile(this, 0, 74, W, 128, 'mid2');
     this.mid = tile(this, 0, 72, W, 126, 'mid');
     tile(this, 0, 192, W, 32, 'ground');
-    this.add.rectangle(0, 0, W, H, 0x180830, 0.28).setOrigin(0);
+    this.add.rectangle(0, 0, W, H, 0x101030, 0.3).setOrigin(0);
     this.add.image(0, 0, 'vignette').setOrigin(0);
     music.play('title');
 
@@ -47,7 +48,7 @@ export class Title extends Phaser.Scene {
   update(_t: number, dt: number) {
     this.t += dt;
     const I = this.inp.read();
-    scrollTile(this.far, this.t * 0.002);
+    scrollFar(this.far, this.t * 0.002);
     scrollTile(this.mid2, this.t * 0.004);
     scrollTile(this.mid, this.t * 0.007);
     scrollTile(this.glints, -this.t * 0.006);

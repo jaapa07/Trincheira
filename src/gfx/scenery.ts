@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Cv, S, bayer, hdSingle, mix, noise, rgb, tileTex } from './hd';
+import { Cv, S, SKIP, bayer, hdSingle, mix, noise, rgb, tileTex } from './hd';
 import { W, H } from '../config';
 import { rng } from '../util/rng';
 
@@ -96,10 +96,10 @@ export function makeScenery(scene: Phaser.Scene) {
 
   // água com reflexo do céu e ondulação em perspectiva
   tileTex(scene, 'waterbg', 512, 64, (c) => {
-    const g = grad([[0, '#f0b890'], [0.14, '#b08cac'], [0.4, '#5c70a8'], [1, '#2c4478']], 22);
+    const day = SKIP.has('sky'), g = grad(day ? [[0, '#8cd0ec'], [0.14, '#5cb0dc'], [0.4, '#3488c0'], [1, '#1c5890']] : [[0, '#f0b890'], [0.14, '#b08cac'], [0.4, '#5c70a8'], [1, '#2c4478']], 22), lite: RGB = day ? [214, 246, 255] : [255, 226, 190];
     px(c, (x, y) => {
       const v = y / S, sc = 5 + v * 0.9, n = noise(x / sc, y / (1.6 + v * 0.05), 14, 1024 / sc | 0);
-      const b = g(v / 40, x, y); return n > 0.76 ? mix(b, [255, 226, 190], 0.5) : n < 0.2 ? mix(b, [24, 32, 84], 0.3) : b;
+      const b = g(v / 40, x, y); return n > 0.76 ? mix(b, lite, 0.5) : n < 0.2 ? mix(b, [24, 32, 84], 0.3) : b;
     });
   });
   // brilhos do sol na água (rolam no sentido contrário e piscam)
@@ -147,7 +147,7 @@ export function makeScenery(scene: Phaser.Scene) {
     const g = ['#23482e', '#35642f', '#4f8436', '#74a440'].map(rgb), m = ['#4a3430', '#62452f', '#7c5a3c'].map(rgb);
     px(c, (x, y) => {
       const a = noise(x / 32, y / 14, 6, 16), b = noise(x / 8, y / 4, 7, 64), d = noise(x / 2, y / 2, 8, 256), q = (bayer(x, y) - 0.5) * 0.14;
-      const mud = a * 0.8 + b * 0.35 + q; if (mud > 0.83) return [122, 112, 168]; // poça refletindo o céu
+      const mud = a * 0.8 + b * 0.35 + q; if (mud > 0.83) return SKIP.has('sky') ? [96, 160, 196] : [122, 112, 168]; // poça refletindo o céu
       if (mud > 0.68) return m[mud > 0.8 ? 0 : b + d * 0.5 > 0.8 ? 2 : 1];
       const v = b * 0.6 + d * 0.5 + q; return g[v < 0.32 ? 0 : v < 0.58 ? 1 : v < 0.86 ? 2 : 3];
     });

@@ -2,7 +2,7 @@ import { okKey } from '../util/touch';
 import Phaser from 'phaser';
 import { W, H } from '../config';
 import { T } from '../gfx/font';
-import { hdCam, S, tile } from '../gfx/hd';
+import { hdCam, R, tile } from '../gfx/hd';
 import { Inp } from '../util/input';
 import { sfx } from '../audio/sfx';
 import { CHARS_DEF } from '../gfx/art';
@@ -13,7 +13,7 @@ export class CharSelect extends Phaser.Scene {
   create() {
     hdCam(this);
     this.inp = new Inp(this); this.sel = 0; this.left = 15; this.done = false; this.sprites = []; this.clicked = false;
-    this.input.on('pointerdown', (p: any) => { const i = Math.round((p.x / S - 46) / 70); if (i >= 0 && i < 4) this.sel = i; this.clicked = true; });
+    this.input.on('pointerdown', (p: any) => { const i = Math.round((p.x / R - 46) / 70); if (i >= 0 && i < 4) this.sel = i; this.clicked = true; });
     this.add.image(0, 0, 'sky').setOrigin(0).setTint(0x504878);
     tile(this, 0, 96, W, 128, 'mid').setTint(0x302850);
     this.add.rectangle(0, 0, W, H, 0x0c0820, 0.45).setOrigin(0);

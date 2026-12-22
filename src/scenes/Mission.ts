@@ -1,5 +1,6 @@
 import { Depth, FLOOR_DEPTH, floorRate, Plane } from '../gfx/depth';
-import { hdCam, S, scrollTile, tile } from '../gfx/hd';
+import { farLayer, kitOn, scrollFar } from '../gfx/kit';
+import { hdCam, R, scrollTile, tile } from '../gfx/hd';
 import { SUN } from '../gfx/scenery';
 import { music } from '../audio/music';
 import { okKey } from '../util/touch';
@@ -66,16 +67,17 @@ export class Mission extends Phaser.Scene {
 
     // parallax
     this.add.image(0, 0, 'sky').setOrigin(0).setScrollFactor(0).setDepth(-10);
-    this.clouds = tile(this, 0, 0, W, 128, 'clouds').setScrollFactor(0).setDepth(-9.5);
-    this.far = tile(this, 0, 60, W, 128, 'far').setScrollFactor(0).setDepth(-9);
+    const kit = kitOn();
+    if (!kit) this.clouds = tile(this, 0, 0, W, 128, 'clouds').setScrollFactor(0).setDepth(-9.5);
+    this.far = farLayer(this).setScrollFactor(0).setDepth(-9);
     // água e chão rolam linha a linha: o plano recua até o horizonte
-    this.water = new Plane(this, 'waterbg', 158, 180, 2, -8, (y) => 0.12 + ((y - 158) / 22) * 0.32, (q) => Phaser.Display.Color.GetColor(255, 214 + q * 41, 220 + q * 35));
-    this.floor = new Plane(this, 'floor', GROUND_Y - FLOOR_DEPTH, GROUND_Y, 1, -6.5, floorRate, (q) => Phaser.Display.Color.GetColor(150 + q * 105, 140 + q * 115, 190 + q * 65));
+    this.water = new Plane(this, 'waterbg', 158, 180, 2, -8, (y) => 0.12 + ((y - 158) / 22) * 0.32, (q) => Phaser.Display.Color.GetColor(kit ? 235 : 255, kit ? 250 : 214 + q * 41, kit ? 255 : 220 + q * 35));
+    this.floor = new Plane(this, 'floor', GROUND_Y - FLOOR_DEPTH, GROUND_Y, 1, -6.5, floorRate, (q) => Phaser.Display.Color.GetColor(150 + q * 105, (kit ? 165 : 140) + q * (kit ? 90 : 115), (kit ? 150 : 190) + q * 65));
     this.depth3 = new Depth(this);
     this.glints = tile(this, SUN.x - 22, 159, 44, 32, 'glints').setScrollFactor(0).setDepth(-7.9).setBlendMode('ADD');
     this.mid2 = tile(this, 0, 74, W, 128, 'mid2').setScrollFactor(0).setDepth(-7.5);
     // o sol vaza por entre as árvores
-    this.add.image(SUN.x, SUN.y, 'glow').setScrollFactor(0).setDepth(-6).setScale(4.2).setTint(0xffa050).setAlpha(0.42).setBlendMode('ADD');
+    if (!kit) this.add.image(SUN.x, SUN.y, 'glow').setScrollFactor(0).setDepth(-6).setScale(4.2).setTint(0xffa050).setAlpha(0.42).setBlendMode('ADD');
     this.shadows = this.add.graphics().setDepth(2.5);
     this.add.image(0, 0, 'vignette').setOrigin(0).setScrollFactor(0).setDepth(16);
     // pólen e vagalumes
@@ -176,7 +178,7 @@ export class Mission extends Phaser.Scene {
     this.depth3.add(tile(this, x, y, 4, GROUND_Y - y, 'stilt').setDepth(1), 2.4, 1, 0.5);
   }
   decor(x: number, key: string, frame?: string, depth = 0) {
-    this.depth3.add(this.add.image(x, GROUND_Y, key, frame).setOrigin(0.5, 1).setDepth(depth), key === 'sign' ? 0.5 : 2, key === 'sign' ? 3 : 12);
+    this.depth3.add(this.add.image(x, GROUND_Y, key, frame).setOrigin(0.5, 1).setDepth(depth), key === 'sign' ? 0.5 : 2, key === 'sign' ? 3 : kitOn() ? 4 : 12);
   }
 
   // ------------------------------------------------------------- utilidades
@@ -593,7 +595,7 @@ export class Mission extends Phaser.Scene {
     this.boss?.tick(t, dt);
 
     this.updateCamera();
-    scrollTile(this.far, this.camX * 0.12);
+    scrollFar(this.far, this.camX * 0.12);
     this.water.scroll(this.camX, t * 0.004);
     this.floor.scroll(this.camX);
     scrollTile(this.glints, -t * 0.007);
@@ -602,7 +604,7 @@ export class Mission extends Phaser.Scene {
     scrollTile(this.grass, this.camX);
     this.drawShadows();
     scrollTile(this.mid, this.camX * 0.45);
-    scrollTile(this.clouds, this.camX * 0.04 + t * 0.002);
+    if (this.clouds?.active) scrollTile(this.clouds, this.camX * 0.04 + t * 0.002);
     scrollTile(this.reeds, this.camX * 1.3 + Math.sin(t / 900) * 1.5);
     for (const o of this.fxPhys.getChildren().slice() as any[]) if (o.body?.blocked.down) o.setAngularVelocity(0);
     if (t > this.nextBird) {
@@ -653,7 +655,7 @@ export class Mission extends Phaser.Scene {
       if (target > this.camX) this.camX += Math.max(Math.min(target - this.camX, 0.5), (target - this.camX) * 0.14);
       if (p.x - this.camX > W - 40) this.camX = Math.min(p.x - (W - 40), WORLD_W - W);
     }
-    this.cameras.main.scrollX = Math.round(this.camX * S) / S;
+    this.cameras.main.scrollX = Math.round(this.camX * R) / R;
     const minX = this.camX + 8;
     let maxX = this.camX + W - 8;
     if (this.boss?.hull) maxX = Math.min(maxX, this.boss.hull.x - 80); // o casco da draga é uma parede

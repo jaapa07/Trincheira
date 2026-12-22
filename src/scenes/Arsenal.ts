@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { W, H } from '../config';
 import { T } from '../gfx/font';
-import { hdCam, S, tile } from '../gfx/hd';
+import { hdCam, R, tile } from '../gfx/hd';
+import { kitOn } from '../gfx/kit';
 import { Inp } from '../util/input';
 import { okKey } from '../util/touch';
 import { sfx } from '../audio/sfx';
@@ -42,14 +43,14 @@ export class Arsenal extends Phaser.Scene {
     this.g = this.add.graphics();
     IDS.forEach((id, i) => {
       const x = 32 + i * 48, bg = this.add.rectangle(x, 158, 44, 40, 0x241c48, 0.9);
-      const icon = this.add.image(x, 154, 'gunIcon', id).setScale(1.5);
+      const icon = this.add.image(x, 154, 'gunIcon', id).setScale(kitOn() ? 2 : 1.5);
       const n = T(this, x, 171, id, WEAPONS[id].color).setOrigin(0.5), tag = T(this, x + 15, 145, '', 0x80ff80).setOrigin(0.5);
       this.cards.push({ bg, icon, n, tag });
     });
     T(this, W / 2, 194, 'PISTOLA SEMPRE COM VOCE', 0x9090b0).setOrigin(0.5);
     T(this, W / 2, 209, `< > ESCOLHER   ${okKey()} PEGAR`, 0xc0c0c0).setOrigin(0.5);
     this.input.on('pointerdown', (p: any) => {
-      const i = Math.round((p.x / S - 32) / 48), y = p.y / S;
+      const i = Math.round((p.x / R - 32) / 48), y = p.y / R;
       if (y > 134 && y < 182 && i >= 0 && i < IDS.length) { this.sel = i; this.pick(); }
     });
   }
@@ -58,7 +59,7 @@ export class Arsenal extends Phaser.Scene {
     const id = IDS[this.sel];
     if (this.picked.includes(id)) { this.picked = this.picked.filter((q) => q !== id); sfx.tink(); return; }
     this.picked.push(id); sfx.crate();
-    this.tweens.add({ targets: this.cards[this.sel].icon, scale: 1.9, yoyo: true, duration: 90 });
+    this.tweens.add({ targets: this.cards[this.sel].icon, scale: kitOn() ? 2.5 : 1.9, yoyo: true, duration: 90 });
     if (this.picked.length >= PICKS) this.go();
   }
   go() {

@@ -2,8 +2,10 @@
 
 Run-and-gun 2D de fliperama construído a partir do [`GDD.md`](GDD.md). Esta versão cobre a
 **Missão 1, "Mangue de Sal"**, do começo ao chefe, já com vários diferenciais da seção 15.
-Toda a arte (pixel art), a fonte bitmap e os sons são gerados por código. Não há nenhum
-asset de terceiros.
+O visual usa um kit conceitual próprio (gerado por IA), recortado e animado por código; a fonte, a
+música e os efeitos sonoros também são gerados por código.
+
+**Jogue agora:** https://jaapa07.github.io/Trincheira/
 
 ## Jogar sem instalar
 
@@ -47,8 +49,13 @@ caixas diferentes em até 5 s ainda funde as armas. Ao renascer, a escolha do ar
 
 ## Arte e som
 
-- Tudo é gerado por código; não há arquivos de imagem ou áudio.
-- A lógica usa 304×224 unidades, mas as texturas e o canvas têm o dobro da densidade (608×448).
+- O visual vem do kit em `tools/kit-visual/` (prancha conceitual gerada por IA). O script `gerar.py` recorta a prancha e
+  cria `src/assets/kit/`: sprites com transparência, camadas de cenário e peças dos personagens.
+- `src/gfx/kit.ts` monta os personagens peça por peça no esqueleto de `human.ts` e troca as texturas mantendo as mesmas
+  chaves e medidas. Sem WebGL, o jogo usa a arte original, gerada por código.
+- Continuam gerados por código: Tatu, casco e braços da draga, cão, frutas, textos, música e efeitos sonoros.
+- O canvas vai de 608×448 a 1216×896 conforme a tela, e baixa sozinho se o aparelho não acompanhar.
+- A lógica usa 304×224 unidades; as texturas geradas por código têm o dobro da densidade e as do kit, o quádruplo.
   `src/gfx/hd.ts` tem o pincel (volume, luz, contorno) e cuida dessa conversão.
 - `src/gfx/human.ts` monta os personagens por esqueleto, `objects.ts` desenha objetos, Tatu, chefe e
   explosões, e `scenery.ts` pinta céu, serras, água, manguezal e solo.
@@ -59,7 +66,7 @@ caixas diferentes em até 5 s ainda funde as armas. Ao renascer, a escolha do ar
 ## O que já está implementado
 
 **Base do GDD**
-- Resolução lógica 304×224 (arte em 608×448), HUD completo (pontos, MUN/GRN, cronômetro,
+- Resolução lógica 304×224, HUD completo (pontos, MUN/GRN, cronômetro,
   "INSERIR FICHA", vidas, reféns, nível, créditos).
 - 4 personagens selecionáveis (Cabo Brasa, Sargento Ônix, Tenente Jade, Recruta Pipa).
 - Faca automática, granada com arco, abaixar desvia de tiros, mira para cima e para baixo.

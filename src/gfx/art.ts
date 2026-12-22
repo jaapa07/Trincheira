@@ -1,16 +1,18 @@
 import Phaser from 'phaser';
 import { rng } from '../util/rng';
 import { drawGlyph } from './font';
-import { Cv, S, commit } from './hd';
+import { Cv, S, SKIP, commit } from './hd';
 import { HPal, hostageSheet, humanSheet } from './human';
 import { makeObjects } from './objects';
 import { makeGuns } from './guns';
+import { applyKit, kitHero, kitOn } from './kit';
 import { makeScenery } from './scenery';
 
 export { legBob } from './human';
 
 /** Folha do herói sem arma: na missão, a arma é um sprite à parte, para trocar na hora. */
 export function heroSheet(scene: Phaser.Scene, i: number) {
+  if (kitOn()) return kitHero(scene, i);
   const key = CHARS_DEF[i].key + '_h';
   if (!scene.textures.exists(key)) humanSheet(scene, key, { ...CHARS_DEF[i].pal, unarmed: true });
   return key;
@@ -31,6 +33,7 @@ type Mode = 'solid' | 'fx';
 /** Arte simples desenhada em 1x: amplia com EPX e, se for objeto sólido, ganha volume e contorno. */
 function sheet(scene: Phaser.Scene, key: string, fw: number, fh: number, names: string[] | null,
   draw: (p: P, name: string, i: number, ctx: CanvasRenderingContext2D, ox: number) => void, mode: Mode = 'fx') {
+  if (SKIP.has(key)) return;
   const cvs = (names ?? ['']).map((n, i) => {
     const el = document.createElement('canvas'); el.width = fw; el.height = fh;
     const ctx = el.getContext('2d', { willReadFrequently: true })!;
@@ -164,6 +167,7 @@ export function makeArt(scene: Phaser.Scene) {
   sheet(scene, 'jetflame', 4, 8, ['j0', 'j1'], (p, n, i) => { p('#ff8020', 0, 0, 4, 5 + i * 2); p('#fff080', 1, 0, 2, 3 + i); });
 
   sheet(scene, 'rivet', 7, 7, ['r0', 'r1'], (p, n, i) => { disc(p, 3, 3, 3, i ? '#ff60a0' : '#ffe060'); p('#ffffff', 2, 2); }, 'solid');
+  applyKit(scene);
 }
 
 export function makeAnims(scene: Phaser.Scene) {

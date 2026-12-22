@@ -5,6 +5,13 @@ import Phaser from 'phaser';
  * A lógica do jogo (física, origens, posições) continua em unidades 304×224; só a textura é mais densa.
  */
 export const S = 2;
+/** Pixels reais do canvas por unidade lógica: 2 a 4, conforme a tela, para não gastar à toa em telas pequenas. */
+export let R = typeof window === 'undefined' ? 2 : Math.max(2, Math.min(4, Math.ceil(Math.min(window.innerWidth, window.innerHeight * 304 / 224) * (window.devicePixelRatio || 1) / 304 - 0.15)));
+export const setR = (r: number) => { R = r; };
+/** Densidade das texturas repetidas que não são geradas por código (padrão: S). */
+export const DENS: Record<string, number> = {};
+/** Texturas que o kit visual vai fornecer: a versão gerada por código é pulada. */
+export const SKIP = new Set<string>();
 type RGB = [number, number, number];
 
 export const rgb = (h: string): RGB => {
@@ -170,11 +177,12 @@ export class Cv {
   }
 }
 
-const isGL = (scene: Phaser.Scene) => scene.sys.renderer.type === Phaser.WEBGL;
+export const isGL = (scene: Phaser.Scene) => scene.sys.renderer.type === Phaser.WEBGL;
 
 /** Faz o quadro "medir" w×h unidades lógicas embora tenha S× mais pixels (as UVs já foram calculadas). */
-function logical(fr: any, w: number, h: number) {
-  fr.width = fr.cutWidth = w; fr.height = fr.cutHeight = h;
+export function logical(fr: any, w: number, h: number, px = 0, py = 0) {
+  if (px || py || fr.kitW === undefined) { fr.kitW = fr.cutWidth; fr.kitH = fr.cutHeight; }
+  fr.width = w; fr.height = h; fr.cutWidth = w + 2 * px; fr.cutHeight = h + 2 * py; fr.x = -px; fr.y = -py; // a folga sai do quadro sem mudar a medida
   fr.halfWidth = fr.centerX = Math.floor(w / 2); fr.halfHeight = fr.centerY = Math.floor(h / 2);
   const d = fr.data;
   d.sourceSize.w = w; d.sourceSize.h = h;
@@ -200,30 +208,33 @@ export function commit(scene: Phaser.Scene, key: string, fw: number, fh: number,
   return tex;
 }
 export function hdSheet(scene: Phaser.Scene, key: string, fw: number, fh: number, names: string[], draw: (c: Cv, name: string, i: number) => void, ink = true) {
+  if (SKIP.has(key)) return;
   commit(scene, key, fw, fh, names, names.map((n, i) => { const c = new Cv(fw * S, fh * S); draw(c, n, i); if (ink) c.outline(); return c; }));
 }
 export function hdSingle(scene: Phaser.Scene, key: string, w: number, h: number, draw: (c: Cv) => void, ink = true) {
+  if (SKIP.has(key)) return;
   const c = new Cv(w * S, h * S); draw(c); if (ink) c.outline();
   commit(scene, key, w, h, null, [c]);
 }
 
 /** Textura para TileSprite (pixels reais, dimensões em potência de 2). */
 export function tileTex(scene: Phaser.Scene, key: string, w: number, h: number, draw: (c: Cv) => void) {
+  if (SKIP.has(key)) return;
   const c = new Cv(w * S, h * S); draw(c);
   const tex = scene.textures.createCanvas(key, c.w, c.h)!;
   tex.getContext().putImageData(new ImageData(c.d as any, c.w, c.h), 0, 0);
   tex.refresh();
 }
 export function tile(scene: Phaser.Scene, x: number, y: number, w: number, h: number, key: string) {
-  return scene.add.tileSprite(x, y, w, h, key).setOrigin(0).setTileScale(1 / S);
+  return scene.add.tileSprite(x, y, w, h, key).setOrigin(0).setTileScale(1 / (DENS[key] ?? S));
 }
 /** Rolagem em unidades lógicas, alinhada ao pixel real. */
-export function scrollTile(t: Phaser.GameObjects.TileSprite, x: number) { t.tilePositionX = Math.round(x * S); }
+export function scrollTile(t: Phaser.GameObjects.TileSprite, x: number) { const d = DENS[t.texture.key] ?? S; t.tilePositionX = Math.round(x * d); }
 
-/** Câmera em alta definição: 1 unidade lógica = S pixels do canvas. */
+/** Câmera em alta definição: 1 unidade lógica = R pixels do canvas. */
 export function hdCam(scene: Phaser.Scene) {
-  const cam = scene.cameras.main.setOrigin(0, 0).setZoom(S) as any;
+  const cam = scene.cameras.main.setOrigin(0, 0).setZoom(R) as any;
   const sh = Phaser.Cameras.Scene2D.Camera.prototype.shake;
-  cam.shake = (d: number, i: number) => sh.call(cam, d, i / S);
+  cam.shake = (d: number, i: number) => sh.call(cam, d, i / R);
   return cam as Phaser.Cameras.Scene2D.Camera;
 }

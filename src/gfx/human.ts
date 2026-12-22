@@ -30,7 +30,7 @@ RUN.forEach((r, i) => { POSES['run' + i] = r; POSES['run' + (i + 4)] = { ...r, s
 
 export const LEGS = ['stand', 'stand2', 'run0', 'run1', 'run2', 'run3', 'run4', 'run5', 'run6', 'run7', 'jump', 'fall', 'land', 'crouch'];
 export const ARMS = ['fwd', 'up', 'down', 'throw', 'knife'];
-const SPECIAL = ['surrender', 'surrender2', 'flee0', 'flee1', 'flee2', 'flee3', 'die0', 'dead0', 'dead1', 'blast', 'burn0', 'burn1', 'ash', 'victory'];
+export const SPECIAL = ['surrender', 'surrender2', 'flee0', 'flee1', 'flee2', 'flee3', 'die0', 'dead0', 'dead1', 'blast', 'burn0', 'burn1', 'ash', 'victory'];
 
 /** Deslocamento vertical do tronco para cada quadro de pernas: usado para posicionar o cano. */
 export function legBob(legs: string) { return POSES[legs]?.bob ?? 0; }
@@ -129,8 +129,8 @@ function drawHead(c: Cv, pal: HPal, b: number, shout: boolean, dx = 0) {
   c.pop();
 }
 
-type Fig = { legs: LegPose; bob: number; near: [V, V]; far: [V, V]; gun?: [number, number, number]; shout?: boolean; hx?: number; knife?: boolean };
-function fig(c: Cv, pal: HPal, f: Fig) {
+export type Fig = { legs: LegPose; bob: number; near: [V, V]; far: [V, V]; gun?: [number, number, number]; shout?: boolean; hx?: number; knife?: boolean };
+function procFig(c: Cv, pal: HPal, f: Fig) {
   const b = f.bob, hy = 18.6 + Math.min(b, 5) * 0.9, L = f.legs;
   const up = (v: V): V => [v[0], v[1] + b];
   // no quadro espelhado da corrida, a perna da frente passa a ser a de trás
@@ -152,7 +152,7 @@ export const ARMPOSE: Record<string, Omit<Fig, 'legs' | 'bob'>> = {
   knife: { near: [[14.4, 14.2], [17.4, 13.2]], far: [[10.4, 15.6], [8.4, 17]], gun: [8.4, 17, 60], shout: true, knife: true },
 };
 
-function special(c: Cv, pal: HPal, n: string) {
+export function special(c: Cv, pal: HPal, n: string, fig = procFig) {
   const st = POSES.stand;
   switch (n) {
     case 'surrender': case 'surrender2': {
@@ -193,11 +193,12 @@ export function humanSheet(scene: Phaser.Scene, key: string, pal: HPal) {
   hdSheet(scene, key, 24, 28, names, (c, n) => {
     if (SPECIAL.includes(n)) { special(c, pal, n); return; }
     const [l, a] = n.split('_');
-    fig(c, pal, { ...ARMPOSE[a], legs: POSES[l], bob: POSES[l].bob });
+    procFig(c, pal, { ...ARMPOSE[a], legs: POSES[l], bob: POSES[l].bob });
   });
 }
 
 export function hostageSheet(scene: Phaser.Scene) {
+  const fig = procFig;
   const pal: HPal = { skin: '#eeb48c', hair: '#8a5428', head: 'long', headC: '#8a5428', vest: '#eeb48c', pants: '#4a62b0', boots: '#eeb48c', gun: '#383840', beard: true, shirtless: true, barefoot: true };
   hdSheet(scene, 'hostage', 24, 28, ['tied', 'tied2', 'thanks', 'salute', 'run0', 'run1', 'run2', 'run3'], (c, n) => {
     if (n === 'tied' || n === 'tied2') {

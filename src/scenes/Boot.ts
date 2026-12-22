@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { createFont } from '../gfx/font';
+import { loadKit } from '../gfx/kit';
 import { makeArt, makeAnims } from '../gfx/art';
 
 export class Boot extends Phaser.Scene {
   constructor() { super('Boot'); }
-  create() {
+  async create() {
+    await loadKit(this);
     createFont(this);
     makeArt(this);
     makeAnims(this);

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { kitOn } from '../gfx/kit';
 import { sfx } from '../audio/sfx';
 
 /** Profundidade 3D por textura: [recuo, fatias]. */
@@ -18,7 +19,7 @@ export class Ent extends Phaser.Physics.Arcade.Sprite {
     m.physics.add.existing(this);
     m.targets.add(this);
     this.setOrigin(0.5, 1).setDepth(5);
-    const d = DEPTHS[tex]; if (d) m.depth3.add(this, d[0], d[1]);
+    const d = DEPTHS[tex]; if (d && !(kitOn() && tex === 'cabin')) m.depth3.add(this, d[0], kitOn() && tex !== 'arm' && tex !== 'cauldron' ? Math.ceil(d[1] / 2) : d[1]);
   }
   get B() { return this.body as Phaser.Physics.Arcade.Body; }
   tick(_t: number, _dt: number) {}
