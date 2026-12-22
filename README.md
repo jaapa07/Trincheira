@@ -7,6 +7,16 @@ música e os efeitos sonoros também são gerados por código.
 
 **Jogue agora:** https://jaapa07.github.io/Trincheira/
 
+## Campo giratório (trecho de teste)
+
+No menu de modos, **CAMPO GIRATÓRIO** abre um trecho curto que alterna entre 2D e 3D. De lado o jogo é o de sempre; com **F** (ou **GIRAR** no celular) a câmera vai para trás do soldado e aparecem três trilhas.
+
+- **De lado:** anda, pula e atira na própria trilha. A energia do giro recarrega.
+- **Por trás:** esquerda e direita trocam de trilha, cima avança. A energia vai gastando; abates devolvem um pouco.
+- O soldado de escudo só cai pelas costas, e cada gerador do chefe fica em uma trilha.
+
+O código fica em `src/giro/` e não mexe na campanha.
+
 ## O que muda a cada partida
 
 - **Campanha**: vencer uma emboscada dá uma carta de melhoria (14 cartas, acumuláveis).

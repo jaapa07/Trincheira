@@ -15,6 +15,7 @@ import { NameEntry } from './scenes/NameEntry';
 import { GameOver } from './scenes/GameOver';
 import { Career, Modes } from './scenes/Modes';
 import { Cards } from './scenes/Cards';
+import { Giro } from './giro/Giro';
 import { Workshop } from './scenes/Workshop';
 import { Debrief } from './scenes/Debrief';
 
@@ -31,11 +32,11 @@ const game = new Phaser.Game({
   width: W * R,
   height: H * R,
   pixelArt: true,
-  backgroundColor: '#000000',
+  transparent: true, // o modo Giro desenha o cenário 3D num canvas atrás deste
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: GRAVITY }, debug: false } },
   scale: { mode: Phaser.Scale.NONE, autoCenter: Phaser.Scale.NO_CENTER, zoom: zoom() },
   input: { gamepad: true },
-  scene: [Boot, Title, CharSelect, Arsenal, Mission, HUD, Results, NameEntry, GameOver, Modes, Career, Cards, Debrief, Workshop],
+  scene: [Boot, Title, CharSelect, Arsenal, Mission, HUD, Results, NameEntry, GameOver, Modes, Career, Cards, Debrief, Workshop, Giro],
 });
 
 // Aparelho lento: se o jogo não segura a taxa de quadros, a resolução do canvas cai um degrau (até 2).

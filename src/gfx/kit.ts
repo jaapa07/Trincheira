@@ -29,6 +29,7 @@ const PX = 6, PY = 5; // folga em volta do quadro dos personagens
 let atlas: HTMLImageElement | null = null;
 const layers: Record<string, HTMLImageElement> = {};
 export const kitOn = () => !!atlas;
+export const layerImg = (k: string) => layers[k];
 
 const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
