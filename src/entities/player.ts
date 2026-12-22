@@ -19,7 +19,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   gun: Phaser.GameObjects.Image; recoil = 0; pose = 'fwd';
   grenades = 10; colete = false; nextShot = 0; nextBomb = 0; knifeUntil = 0; throwUntil = 0;
   dropUntil = 0; vehicle: any = null; lastCrate = { id: '', t: -99999 }; crouching = false; sweepT = 0;
-  isVehicle = false; curLegs = 'stand'; wasOnGround = true; fallVy = 0; landUntil = 0; deathStart = 0;
+  airJumps = 0; isVehicle = false; curLegs = 'stand'; wasOnGround = true; fallVy = 0; landUntil = 0; deathStart = 0;
 
   constructor(m: any, x: number, y: number, tex: string) {
     super(m, x, y, tex, 'stand_fwd');
@@ -28,7 +28,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     m.physics.add.existing(this);
     this.setOrigin(0.5, 1).setDepth(6);
     this.gun = m.add.image(x, y, 'guns', 'pistol').setOrigin(GX / HELD_W, GY / HELD_H).setDepth(6.05);
-    this.giveLoadout(1);
+    this.giveLoadout(1); this.colete = m.charIdx === 1;
+    if (m.rank >= 7) this.setTint(0xffe07a); // general: uniforme dourado
     this.B.setSize(10, 24, false).setOffset(7, 4).setMaxVelocityY(MAX_FALL);
   }
   get B() { return this.body as Phaser.Physics.Arcade.Body; }
@@ -45,9 +46,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
   giveLoadout(frac: number) {
     this.inv = [{ id: 'pistol', ammo: Infinity }];
-    for (const id of this.m.loadout ?? []) this.inv.push({ id, ammo: Math.ceil(WEAPONS[id].ammo * frac) });
+    for (const id of this.m.loadout ?? []) this.inv.push({ id, ammo: Math.ceil(WEAPONS[id].ammo * frac * this.m.mods.ammo) });
     this.weapon = this.inv[1] ?? this.inv[0];
   }
+  /** Completa a munição das armas carregadas. */
+  refill() { for (const s of this.inv) if (s.id !== 'pistol') s.ammo = Math.max(s.ammo, Math.ceil((WEAPONS[s.id].ammo || 100) * this.m.mods.ammo)); }
   /** Troca de arma: próxima da lista ou direto pelo número. */
   swapTo(i: number) {
     const s = this.inv[i]; if (!s || s === this.weapon) return;
@@ -87,11 +90,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     let dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
     this.crouching = onG && I.down;
     if (dir) this.facing = dir;
-    const speed = this.crouching ? 40 : RUN_V;
+    if (I.lock && onG) dir = 0; // trava os pés: mira sem andar
+    const speed = (this.crouching ? 40 : RUN_V) * m.mods.speed;
     const target = dir * speed;
     if (m.weather === 'rain' && onG) B.setVelocityX(Phaser.Math.Linear(B.velocity.x, target, 0.08));
     else B.setVelocityX(target);
 
+    if (onG) this.airJumps = m.mods.jumps;
+    else if (I.jumpP && this.airJumps > 0) { this.airJumps--; B.setVelocityY(JUMP_V * 0.92); sfx.jump(); m.puff(this.x, this.y); }
     if (I.jumpP && onG) {
       if (I.down && m.onPlatform(this)) this.dropUntil = t + 260;
       else { B.setVelocityY(JUMP_V); sfx.jump(); m.dust(this.x, this.y); }
@@ -101,7 +107,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     else B.setSize(10, 24, false).setOffset(7, 4);
 
     let aim = 'fwd';
-    if (I.up) aim = 'up';
+    if (I.up) aim = I.left || I.right ? 'diag' : 'up'; // cima + lado = diagonal
     else if (!onG && I.down) aim = 'down';
 
     if (this.weapon.until && t > this.weapon.until) this.weapon = this.held ?? this.inv[0]; // volta para a arma de antes
@@ -127,6 +133,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const c = legBob(this.curLegs);
     const tip = GUN[this.weapon.id].tip, f = this.facing;
     if (aim === 'up') return { x: this.x + f * 0.8, y: this.y - 20 - tip + c, a: -Math.PI / 2 };
+    if (aim === 'diag') return { x: this.x + f * (2.3 + tip * 0.707), y: this.y - 18.3 - tip * 0.707 + c, a: f > 0 ? -Math.PI / 4 : -Math.PI * 3 / 4 };
     if (aim === 'down') return { x: this.x + f * 2.4, y: this.y - 9 + Math.min(tip, 8), a: Math.PI / 2 };
     return { x: this.x + f * (3.4 + tip), y: this.y - 16.4 + c, a: f > 0 ? 0 : Math.PI };
   }
@@ -149,8 +156,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (def.sweep) { this.sweepT += 1; a += Math.sin(this.sweepT * 0.5) * (10 * Math.PI / 180); }
     m.fireWeapon(mz.x, mz.y, a, def);
     this.recoil = def.kind === 'rocket' || def.pellets ? 3.4 : def.kind === 'laser' ? 0.8 : 1.6;
-    this.nextShot = t + def.rate;
-    if (this.weapon.id !== 'pistol') {
+    const rage = m.charIdx === 2 && t < m.rageUntil;
+    this.nextShot = t + def.rate * m.mods.rate * (m.charIdx === 2 ? 0.82 : 1) * (rage ? 0.5 : 1);
+    if (this.weapon.id !== 'pistol' && !rage) {
       this.weapon.ammo--;
       if (this.weapon.ammo <= 0) { this.inv = this.inv.filter((s) => s !== this.weapon); this.weapon = this.inv[this.inv.length - 1]; m.banner('SEM MUNICAO', 0xc0c0c0, 900); }
     }
@@ -183,7 +191,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   setWeapon(id: string, ammo?: number, until?: number) {
     if (until) { if (!this.weapon.until) this.held = this.weapon; this.weapon = { id, ammo: Infinity, until }; return; } // temporária (martelo): não ocupa espaço
     if (id === 'pistol') { this.weapon = this.inv[0]; return; }
-    const n = ammo ?? WEAPONS[id].ammo, has = this.inv.find((s) => s.id === id);
+    const n = ammo ?? Math.ceil(WEAPONS[id].ammo * this.m.mods.ammo), has = this.inv.find((s) => s.id === id);
     if (has) { has.ammo += n; this.weapon = has; return; }
     const s = { id, ammo: n };
     if (this.inv.length < MAX_SLOTS) this.inv.push(s);
@@ -202,6 +210,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       const key = fuseKey(cur, letter);
       const hy = WEAPONS[key];
       if (hy) {
+        m.fused = true;
         const ammo = Math.round((this.weapon.ammo + base.ammo) * 0.5);
         this.inv = this.inv.filter((s) => s !== this.weapon);
         this.setWeapon(key, ammo);
@@ -251,8 +260,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.B.setVelocity(0, 0);
     this.invulnUntil = m.T + 2200;
     this.giveLoadout(0.5);
-    this.grenades = 10;
-    this.colete = false;
+    this.grenades = Math.max(10, this.grenades);
+    this.colete = m.charIdx === 1;
   }
 
   enterVehicle(v: any) {

@@ -7,6 +7,15 @@ música e os efeitos sonoros também são gerados por código.
 
 **Jogue agora:** https://jaapa07.github.io/Trincheira/
 
+## O que muda a cada partida
+
+- **Campanha**: vencer uma emboscada dá uma carta de melhoria (14 cartas, acumuláveis).
+- **Horda**: ondas sem fim, uma carta por onda, Caçador a cada 5.
+- **Desafio do dia**: dois modificadores que mudam todo dia, iguais para todos.
+- **Carreira**: 8 patentes com recompensas e 14 medalhas, salvas no aparelho.
+- **Heróis diferentes**: cada um tem uma vantagem fixa e uma Fúria (tecla F, RT ou botão FURIA).
+- **Inimigos de elite**: blindado (azul), veloz (amarelo) e bomba (vermelho, explode ao cair).
+
 ## Jogar sem instalar
 
 Baixe o arquivo `JOGAR.html` e abra no navegador. É o jogo inteiro em um arquivo só, e funciona sem internet.
@@ -33,6 +42,8 @@ npm run build      # gera dist/ (site estático, pronto para GitHub Pages)
 | Entrar/sair do Tatu (ejetar) | ↓ + Z perto dele | | |
 | Ficha / começar / pausa | 5 / Enter / P | Esc = pausa | Select / Start |
 | Ligar/desligar a música | M | | |
+| Atirar na diagonal | ↑ + ← ou → | W + A ou D | direcional na diagonal |
+| Mirar sem andar | Shift (segurar) | | LT |
 | Trocar de arma | Q / V (próxima), 1–4 (direto) | | LB |
 
 **Celular (toque):** os controles aparecem sozinhos em aparelhos com tela de toque.
@@ -69,7 +80,7 @@ caixas diferentes em até 5 s ainda funde as armas. Ao renascer, a escolha do ar
 - Resolução lógica 304×224, HUD completo (pontos, MUN/GRN, cronômetro,
   "INSERIR FICHA", vidas, reféns, nível, créditos).
 - 4 personagens selecionáveis (Cabo Brasa, Sargento Ônix, Tenente Jade, Recruta Pipa).
-- Faca automática, granada com arco, abaixar desvia de tiros, mira para cima e para baixo.
+- Faca automática, granada com arco, abaixar desvia de tiros, mira para cima, na diagonal e para baixo.
 - Armas M, E, F, R, S e L, com munição e volta à pistola.
 - Soldados com máquina de estados (IDLE → ALERT com "!" → ATTACK ⇄ RELOAD → FLEE /
   SURRENDER), granadeiros, paraquedistas, Siri-Couraça e tocas de siri.

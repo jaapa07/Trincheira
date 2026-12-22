@@ -29,7 +29,7 @@ export const POSES: Record<string, LegPose> = {
 RUN.forEach((r, i) => { POSES['run' + i] = r; POSES['run' + (i + 4)] = { ...r, swap: true }; });
 
 export const LEGS = ['stand', 'stand2', 'run0', 'run1', 'run2', 'run3', 'run4', 'run5', 'run6', 'run7', 'jump', 'fall', 'land', 'crouch'];
-export const ARMS = ['fwd', 'up', 'down', 'throw', 'knife'];
+export const ARMS = ['fwd', 'diag', 'up', 'down', 'throw', 'knife'];
 export const SPECIAL = ['surrender', 'surrender2', 'flee0', 'flee1', 'flee2', 'flee3', 'die0', 'dead0', 'dead1', 'blast', 'burn0', 'burn1', 'ash', 'victory'];
 
 /** Deslocamento vertical do tronco para cada quadro de pernas: usado para posicionar o cano. */
@@ -146,6 +146,7 @@ function procFig(c: Cv, pal: HPal, f: Fig) {
 
 export const ARMPOSE: Record<string, Omit<Fig, 'legs' | 'bob'>> = {
   fwd: { near: [[11.4, 15.6], [14.8, 13.6]], far: [[15.6, 14.2], [18.6, 12.8]], gun: [15.4, 12.6, 0] },
+  diag: { near: [[12.8, 15], [14.8, 11.4]], far: [[16.2, 12.4], [17.4, 8.4]], gun: [15, 10.4, -45] },
   up: { near: [[14.4, 12.4], [13.6, 8.8]], far: [[16.4, 9.8], [14.2, 5]], gun: [13.8, 8, -90] },
   down: { near: [[10.8, 16], [12.8, 18.4]], far: [[15.4, 15.6], [14, 20.6]], gun: [13.4, 19, 90] },
   throw: { near: [[7.6, 10.4], [5.6, 6.4]], far: [[15.4, 14.8], [17, 13]], gun: [15.4, 14.6, 28], shout: true },

@@ -5,15 +5,15 @@ import { T } from '../gfx/font';
 import { hdCam } from '../gfx/hd';
 import { Inp } from '../util/input';
 import { sfx } from '../audio/sfx';
-import { loadRanking, saveRanking, qualifies } from './ranking';
+import { loadRanking, saveRanking, qualifies, useBoard } from './ranking';
 
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
 
 export class NameEntry extends Phaser.Scene {
-  inp!: Inp; score = 0; letters = [0, 0, 0]; cur = 0; slots: any[] = []; phase = 'enter';
+  inp!: Inp; score = 0; letters = [0, 0, 0]; cur = 0; slots: any[] = []; phase = 'enter'; mode = 'campanha';
   constructor() { super('NameEntry'); }
   create(d: any) {
-    hdCam(this);
+    hdCam(this); this.mode = d.mode ?? 'campanha'; useBoard(this.mode);
     this.inp = new Inp(this); this.score = d.score ?? 0; this.letters = [0, 0, 0]; this.cur = 0; this.slots = [];
     this.add.rectangle(0, 0, W, H, 0x0c1420).setOrigin(0);
     if (!qualifies(this.score)) { this.showRanking(-1); return; }
@@ -26,7 +26,7 @@ export class NameEntry extends Phaser.Scene {
   }
   update(time: number) {
     const I = this.inp.read();
-    if (this.phase === 'done') { if (I.startP || I.fireP) this.scene.start('Title'); return; }
+    if (this.phase === 'done') { if (I.startP || I.fireP) { useBoard(); this.scene.start('Modes'); } return; }
     if (this.phase !== 'enter') return;
     if (I.upP) { this.letters[this.cur] = (this.letters[this.cur] + 1) % ABC.length; sfx.select(); }
     if (I.downP) { this.letters[this.cur] = (this.letters[this.cur] + ABC.length - 1) % ABC.length; sfx.select(); }
@@ -48,7 +48,7 @@ export class NameEntry extends Phaser.Scene {
   }
   showRanking(hi: number) {
     this.phase = 'done';
-    T(this, W / 2, 16, 'RANKING', 0xffe040, 2).setOrigin(0.5);
+    T(this, W / 2, 16, this.mode === 'horda' ? 'RANKING HORDA' : this.mode === 'diario' ? 'RANKING DESAFIO' : 'RANKING', 0xffe040, 2).setOrigin(0.5);
     const r = loadRanking();
     for (let i = 0; i < 10; i++) {
       const e = r[i];

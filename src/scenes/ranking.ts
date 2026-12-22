@@ -1,5 +1,8 @@
 export interface Rank { name: string; score: number; }
-const KEY = 'trincheira-zero-ranking';
+const BASE = 'trincheira-zero-ranking';
+let KEY = BASE;
+/** Cada modo tem a própria tabela. */
+export function useBoard(mode?: string) { KEY = BASE + (mode && mode !== 'campanha' ? '-' + mode : ''); }
 export function loadRanking(): Rank[] {
   try { const r = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(r)) return r; } catch (e) { /* vazio */ }
   return [];

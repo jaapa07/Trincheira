@@ -4,6 +4,7 @@ import { T } from '../gfx/font';
 import { hdCam } from '../gfx/hd';
 import { kitOn } from '../gfx/kit';
 import { MAX_SLOTS } from '../entities/player';
+import { isTouchDevice } from '../util/touch';
 import { WEAPONS } from '../data/weapons';
 
 // HUD do GDD (seção 2): pontos, munição, granadas, cronômetro, vidas, reféns, créditos
@@ -13,10 +14,12 @@ export class HUD extends Phaser.Scene {
   kit = false; bar: Phaser.GameObjects.Image | null = null;
   m: any; shown = 0; tx: any = {}; g!: Phaser.GameObjects.Graphics; stars: Phaser.GameObjects.Image[] = [];
   crateIcon!: Phaser.GameObjects.Image; crateIcon2!: Phaser.GameObjects.Image; vest!: Phaser.GameObjects.Image; mic!: Phaser.GameObjects.Image; biruta!: Phaser.GameObjects.Image;
+  furyOn = false;
   constructor() { super('HUD'); }
   create() {
     hdCam(this);
     this.m = this.scene.get('Mission');
+    this.furyOn = false; document.querySelector('#tc .fury')?.classList.remove('ready');
     this.shown = 0; this.stars = []; this.slots = [];
     const kit = this.kit = kitOn();
     if (kit) { this.add.image(15, 24, 'hudFrame'); this.add.image(15, 24, 'face', 'p' + this.m.charIdx); }
@@ -35,6 +38,7 @@ export class HUD extends Phaser.Scene {
     t('level', W / 2, H - 10, 0xc0c0c0, 1, 0.5);
     t('credits', W - 4, H - 10, 0xc0c0c0, 1, 1);
     t('hunter', W / 2, 20, 0xff4040, 1, 0.5);
+    t('fury', 4, 49, 0xffa040);
     t('boss', W / 2, kit ? 33 : 36, 0xff8060, 1, 0.5);
     this.crateIcon = this.add.image(11, 19, 'crate', 'M').setVisible(false);
     this.crateIcon2 = this.add.image(26, 19, 'crate', 'M').setVisible(false);
@@ -57,11 +61,12 @@ export class HUD extends Phaser.Scene {
     const w = WEAPONS[p.weapon.id];
     const ammo = p.weapon.id === 'pistol' ? '~' : p.weapon.until ? String(Math.ceil((p.weapon.until - m.T) / 1000)) + 'S' : String(p.weapon.ammo);
     this.tx.ammo.setText(`MUN ${ammo} GRN ${p.grenades}`);
-    this.tx.timer.setText(String(m.timer).padStart(2, '0')).setTint(m.timer <= 10 ? 0xff4040 : 0xffffff);
+    const horde = m.mode === 'horda';
+    this.tx.timer.setX(horde ? 178 : W / 2).setScale(horde ? 1 : 2).setText(horde ? 'ONDA ' + Math.max(1, m.wave) : String(m.timer).padStart(2, '0')).setTint(!horde && m.timer <= 10 ? 0xff4040 : 0xffffff);
     this.tx.p2.setText('INSERIR FICHA').setVisible(Math.floor(time / 500) % 2 === 0);
     this.tx.weapon.setText(w.name).setTint(w.color);
     this.tx.lives.setText(`1P=${m.lives}`);
-    this.tx.level.setText(`NIVEL-${DIFFICULTY}`);
+    this.tx.level.setText(horde ? 'HORDA' : m.mode === 'diario' ? 'DESAFIO' : `NIVEL-${DIFFICULTY}`);
     this.tx.credits.setText('CREDITOS ' + String(this.registry.get('credits') ?? 0).padStart(2, '0'));
 
     // ícone da arma + anel de fusão (5 s)
@@ -99,6 +104,12 @@ export class HUD extends Phaser.Scene {
       const full = WEAPONS[q.id].ammo || 100, f = q.id === 'pistol' ? 1 : Math.min(1, q.ammo / full);
       this.g.fillStyle(f < 0.25 ? 0xff4040 : 0x60e080, 1).fillRect(s.x - 15, H - 15, 30 * f, 1);
     });
+
+    // fúria do herói
+    const rage = m.T < m.rageUntil, full = m.fury >= 1, ff = rage ? (m.rageUntil - m.T) / 7000 : m.fury, fx = this.kit ? 31 : 4;
+    this.g.fillStyle(0x000000, 0.7).fillRect(fx, 34, 52, 4).fillStyle(rage ? 0xffffff : full && Math.floor(time / 120) % 2 ? 0xfff080 : 0xff5a20, 1).fillRect(fx + 1, 35, 50 * ff, 2);
+    this.tx.fury.setText(full ? (isTouchDevice() ? 'FURIA PRONTA!' : 'F = FURIA!') : '').setVisible(Math.floor(time / 250) % 2 === 0);
+    if (full !== this.furyOn) { this.furyOn = full; document.querySelector('#tc .fury')?.classList.toggle('ready', full); }
 
     // medidor de Pânico (GDD 15.3)
     const c = m.combo;

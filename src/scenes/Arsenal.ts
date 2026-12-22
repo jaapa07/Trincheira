@@ -6,10 +6,11 @@ import { kitOn } from '../gfx/kit';
 import { Inp } from '../util/input';
 import { okKey } from '../util/touch';
 import { sfx } from '../audio/sfx';
+import { rankNow } from '../data/meta';
 import { WEAPONS } from '../data/weapons';
 
 const IDS = ['M', 'E', 'F', 'R', 'S', 'L'];
-export const PICKS = 2;
+let PICKS = 2;
 const INFO: Record<string, { txt: string; dano: number; cad: number; alc: number }> = {
   M: { txt: 'RAJADA SEM PARAR', dano: 2, cad: 5, alc: 5 },
   E: { txt: '5 TIROS EM LEQUE', dano: 4, cad: 3, alc: 4 },
@@ -26,7 +27,7 @@ export class Arsenal extends Phaser.Scene {
   cards: any[] = []; big: Phaser.GameObjects.Image[] = []; tx: any = {}; g!: Phaser.GameObjects.Graphics;
   constructor() { super('Arsenal'); }
   create(d: any) {
-    hdCam(this);
+    hdCam(this); PICKS = rankNow() >= 3 ? 3 : 2; // a patente de sargento libera a terceira arma
     this.inp = new Inp(this); this.inp.read(); // descarta o botão que ainda está apertado
     Object.assign(this, { char: d?.char ?? 0, sel: 0, picked: [], left: 25, done: false, t: 0, cards: [], big: [] });
     this.add.image(0, 0, 'sky').setOrigin(0).setTint(0x504878);

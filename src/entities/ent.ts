@@ -11,6 +11,7 @@ export class Ent extends Phaser.Physics.Arcade.Sprite {
   isEnemy = false; isHostage = false; melee = false; knifeBonus = false; isBoss = false;
   radius = 8; lockTag: string | null = null; neutralized = false; scoreVal = 0; invuln = false;
   frozenUntil = 0; stunUntil = 0; alwaysTick = false; isProp = false;
+  baseTint = 0;
   m: any;
   constructor(m: any, x: number, y: number, tex: string, frame?: string) {
     super(m, x, y, tex, frame);
@@ -21,6 +22,8 @@ export class Ent extends Phaser.Physics.Arcade.Sprite {
     this.setOrigin(0.5, 1).setDepth(5);
     const d = DEPTHS[tex]; if (d && !(kitOn() && tex === 'cabin')) m.depth3.add(this, d[0], kitOn() && tex !== 'arm' && tex !== 'cauldron' ? Math.ceil(d[1] / 2) : d[1]);
   }
+  /** Inimigos especiais voltam para a própria cor, não para o branco. */
+  clearTint() { super.clearTint(); if (this.baseTint) this.setTint(this.baseTint); return this; }
   get B() { return this.body as Phaser.Physics.Arcade.Body; }
   tick(_t: number, _dt: number) {}
   /** true enquanto congelado ou atordoado (barris azul/verde). */
@@ -37,6 +40,7 @@ export class Ent extends Phaser.Physics.Arcade.Sprite {
     if (!this.alive || !this.hittable) return;
     if (this.invuln) { this.m.spark(src?.x ?? this.x, src?.y ?? this.y - 10); sfx.tink(); return; }
     this.hp -= d;
+    if (this.isBoss) this.m.gainFury(0.008);
     this.flash();
     if ((this.isBoss || this.isProp) && Math.random() < 0.5) this.m.spark(src?.x ?? this.x, src?.y ?? this.cy());
     if (this.hp <= 0) { this.alive = false; this.die(src); }

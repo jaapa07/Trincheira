@@ -52,6 +52,7 @@ export class Shot extends Phaser.Physics.Arcade.Sprite {
   hit(t: any) {
     if (!this.active) return;
     this.hitSet.add(t);
+    if (this.owner === 'p' && t.isEnemy && !t.isBoss && t.hp > this.dmg && Math.random() < this.m.mods.ice) t.freeze(1600);
     t.hurt(this.dmg, { kind: this.kind === 'flame' ? 'fire' : this.kind, x: this.x, y: this.y, shot: this });
     if (this.incendiary && Math.random() < 0.35) this.m.firePatch(t.x, t.y - 4);
     if (this.shardSplit) {

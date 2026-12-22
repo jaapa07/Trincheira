@@ -39,8 +39,8 @@ export class Title extends Phaser.Scene {
     T(this, W / 2, 104, 'RECORDE ' + (top ? `${String(top.score).padStart(7, '0')} ${top.name}` : '0000000 ---'), 0x90e0ff).setOrigin(0.5);
     this.prompt = T(this, W / 2, 124, 'INSERIR FICHA', 0xffffff).setOrigin(0.5);
     T(this, W / 2, 136, isTouchDevice() ? 'FICHA = CREDITO   START = JOGAR' : 'TECLA 5 = FICHA   ENTER = JOGAR', 0xc0c0c0).setOrigin(0.5);
-    T(this, W / 2, 200, 'SETAS MOVER Z PULAR X ATIRAR C GRANADA Q ARMA', 0xffffff).setOrigin(0.5);
-    T(this, W / 2, 210, 'P PAUSA  M MUSICA  _+Z ENTRA/SAI DO TATU', 0xc0c0c0).setOrigin(0.5);
+    T(this, W / 2, 200, 'SETAS MOVER Z PULAR X ATIRAR C GRANADA Q ARMA F FURIA', 0xffffff).setOrigin(0.5);
+    T(this, W / 2, 210, '^+< > DIAGONAL  SHIFT MIRA PARADO  _+Z TATU  P PAUSA', 0xc0c0c0).setOrigin(0.5);
     this.credText = T(this, W - 4, 4, '', 0xffffff).setOrigin(1, 0);
     this.clicked = false;
     this.input.on('pointerdown', () => { window.focus(); this.clicked = true; });
@@ -61,7 +61,7 @@ export class Title extends Phaser.Scene {
       audioUnlock();
       if (cr > 0) this.registry.set('credits', cr - 1); // free play se não houver ficha
       sfx.select();
-      this.scene.start('CharSelect');
+      this.scene.start('Modes');
     }
   }
 }

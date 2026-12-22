@@ -71,6 +71,6 @@ export class Results extends Phaser.Scene {
       const a = document.createElement('a');
       a.href = this.d.postcard; a.download = 'trincheira-zero-postal.png'; a.click();
     }
-    if (this.ready && (I.startP || I.fireP)) this.scene.start('NameEntry', { score: this.total });
+    if (this.ready && (I.startP || I.fireP)) this.scene.start('Debrief', { ...this.d.report, score: this.total });
   }
 }

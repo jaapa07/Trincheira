@@ -17,6 +17,10 @@ import { Pickup, Tatu, Dog } from '../entities/misc';
 import { Boss } from '../entities/boss';
 import { WDef } from '../data/weapons';
 import { buildLevel, WORLD_W, ARENA_X } from '../data/level1';
+import { buildHorde, restock, waveSpawns } from '../data/horde';
+import { baseMods, Card, CARDS, daySeed, HEROES, Mode, Mods, rankNow, Report, todayMutators } from '../data/meta';
+import { Drone } from '../entities/drone';
+import { rng } from '../util/rng';
 
 const POINTS: Record<string, number> = { coin: 100, apple: 500, banana: 500, melon: 500, fish: 1000, chicken: 1000, medal: 5000, crown: 10000, crab: 1000, helmet: 5000, sack: 2000 };
 
@@ -29,6 +33,9 @@ export class Mission extends Phaser.Scene {
   hunter: Hunter | null = null; boss: Boss | null = null; cravoHelmetLost = false; diffMul = 1;
   postcard: string | null = null; postcardCombo = 0; lastSnap = 0; paused = false; continueT = -1; continues = 0;
   charIdx = 0;
+  // variedade entre partidas: modo, cartas, fúria (ver data/meta.ts)
+  mode: Mode = 'campanha'; mods: Mods = baseMods(); taken: Record<string, number> = {}; pendingCards = 0; rerolls = 0; rand: () => number = Math.random;
+  mut: string[] = []; scoreMul = 1; fury = 0; rageUntil = 0; kills = 0; fused = false; wave = 0; cleared = 0; nextWaveAt = 0; nextRoll = 0; drones: Drone[] = []; rank = 0;
 
   loadout: string[] = []; depth3!: Depth; floor!: Plane; water!: Plane;
   glints!: Phaser.GameObjects.TileSprite; mid2!: Phaser.GameObjects.TileSprite; grass!: Phaser.GameObjects.TileSprite; shadows!: Phaser.GameObjects.Graphics;
@@ -54,7 +61,19 @@ export class Mission extends Phaser.Scene {
       locked: false, lockRemaining: 0, lockTag: null, deaths: 0, usedKnife: false, usedVehicle: false, missionDone: false,
       hunter: null, boss: null, postcard: null, postcardCombo: 0, lastSnap: 0, paused: false, continueT: -1, continues: 0,
       hiddenPlatforms: [], bannerObj: null, overlayTexts: [],
+      mods: baseMods(), taken: {}, pendingCards: 0, scoreMul: 1, fury: 0, rageUntil: 0, kills: 0, fused: false, wave: 0, cleared: 0, nextWaveAt: 0, nextRoll: 0, drones: [], stopUntil: 0, hsPaused: false,
     });
+    this.mode = this.registry.get('mode') ?? 'campanha'; this.rank = rankNow();
+    const daily = this.mode === 'diario';
+    this.mut = daily ? todayMutators().map((q) => q.id) : [];
+    this.rand = daily ? rng(daySeed() + 7) : Math.random; // no desafio, as cartas do dia também são as mesmas
+    if (daily) this.scoreMul = 1.5;
+    this.rerolls = this.rank >= 2 ? 1 : 0;
+    if (this.rank >= 4) this.fury = 0.5;
+    if (this.rank >= 5) this.lives++;
+    if (this.rank >= 6) this.pendingCards = 1;
+    if (this.mut.includes('fragil')) this.lives = 0;
+    if (this.mut.includes('polvora')) this.mods.boom = 0.35;
     this.cravoHelmetLost = !!this.registry.get('cravoHelmetLost');
     this.diffMul = 1 + (4 - DIFFICULTY) * 0.12;
   }
@@ -93,9 +112,13 @@ export class Mission extends Phaser.Scene {
     this.solids = g(); this.platforms = g(); this.targets = g(); this.pBullets = g(); this.eBullets = g();
     this.pickups = g(); this.grenades = g(); this.misc = g(); this.hazP = g(); this.hazE = g(); this.fxPhys = g();
 
-    this.levelEvents = buildLevel(this);
+    this.levelEvents = this.mode === 'horda' ? buildHorde(this) : buildLevel(this);
+    if (this.mode === 'horda') { this.locked = true; this.nextWaveAt = 2700; }
+    if (this.mut.includes('elite')) for (const e of this.targets.getChildren().slice() as any[]) if (e instanceof Soldier) this.maybeElite(e);
     this.hostagesTotal = this.targets.getChildren().filter((e: any) => e.isHostage).length;
     this.player = new Player(this, 40, GROUND_Y - 2, heroSheet(this, this.charIdx));
+    if (this.rank >= 1) this.player.grenades += 4;
+    if (this.mut.includes('lua')) this.player.B.setGravityY(-430);
     const post = () => { this.player.syncGun(); this.depth3.sync(this.cameras.main.scrollX); };
     this.events.on('postupdate', post);
     this.events.once('shutdown', () => this.events.off('postupdate', post));
@@ -125,10 +148,11 @@ export class Mission extends Phaser.Scene {
     P.overlap(this.eBullets, this.solids, (b: any) => b.hitSolid());
     P.overlap(this.pBullets, this.targets, (b: any, t: any) => b.hit(t), (b: any, t: any) => b.canHit(t));
     P.overlap(this.player, this.eBullets, (_p: any, b: any) => { b.destroy(); this.player.hurt(); }, () => this.player.canBeHit());
-    P.overlap(this.misc, this.eBullets, (v: any, b: any) => v.onBullet(b), (v: any, b: any) => v.isVehicle && v.occupied && b.active);
+    // o Phaser só recusa a colisão com `false` exato; `undefined` (o cão não é veículo) passaria
+    P.overlap(this.misc, this.eBullets, (v: any, b: any) => v.onBullet(b), (v: any, b: any) => !!v.isVehicle && v.occupied && b.active);
     P.overlap(this.player, this.targets, (_p: any, t: any) => t.onTouch(this.player), (_p: any, t: any) => t.active && t.alive);
     P.overlap(this.player, this.pickups, (_p: any, k: any) => this.collect(k), (_p: any, k: any) => !k.hidden && k.active);
-    P.overlap(this.misc, this.pickups, (_v: any, k: any) => this.collect(k), (v: any, k: any) => v.isVehicle && v.occupied && !k.hidden && k.active);
+    P.overlap(this.misc, this.pickups, (_v: any, k: any) => this.collect(k), (v: any, k: any) => !!v.isVehicle && v.occupied && !k.hidden && k.active);
     P.overlap(this.player, this.grenades, (_p: any, gr: any) => gr.explode(), (_p: any, gr: any) => gr.owner === 'e');
     P.overlap(this.grenades, this.targets, (gr: any) => gr.explode(), (gr: any, t: any) => gr.owner === 'p' && t.alive && t.hittable && (t.isEnemy || t.isProp));
     P.overlap(this.player, this.hazE, () => this.player.hurt(), () => this.player.canBeHit());
@@ -138,14 +162,15 @@ export class Mission extends Phaser.Scene {
       x: { min: 0, max: W + 80 }, y: -8, lifespan: 700, speedY: { min: 320, max: 400 }, speedX: { min: -90, max: -70 },
       quantity: 3, frequency: 20, alpha: { start: 0.7, end: 0.3 }, emitting: false,
     }).setScrollFactor(0).setDepth(18);
-    this.darkness = this.add.rectangle(0, 0, W, H, 0x101a40, 0.42).setOrigin(0).setScrollFactor(0).setDepth(17).setVisible(false);
+    this.darkness = this.add.rectangle(0, 0, W, H, 0x101a40, 0.42).setOrigin(0).setScrollFactor(0).setDepth(17).setVisible(this.mut.includes('noite'));
+    if (this.mut.includes('noite')) this.darkness.setFillStyle(0x060a24, 0.6);
     this.flashRect = this.add.rectangle(0, 0, W, H, 0xffffff, 0).setOrigin(0).setScrollFactor(0).setDepth(40);
 
     // intro
     this.introUntil = 2600;
-    const t1 = T(this, W / 2, 70, 'MISSAO 1', 0xffe040, 2).setOrigin(0.5).setScrollFactor(0).setDepth(30);
+    const t1 = T(this, W / 2, 70, { campanha: 'MISSAO 1', horda: 'HORDA', diario: 'DESAFIO' }[this.mode], 0xffe040, 2).setOrigin(0.5).setScrollFactor(0).setDepth(30);
     t1.x = -80; this.tweens.add({ targets: t1, x: W / 2, duration: 450, ease: 'Back.Out' });
-    const t2 = T(this, W / 2, 92, 'MANGUE DE SAL', 0xffffff).setOrigin(0.5).setScrollFactor(0).setDepth(30);
+    const t2 = T(this, W / 2, 92, this.mode === 'horda' ? 'SOBREVIVA AS ONDAS' : this.mode === 'diario' ? todayMutators().map((q) => q.name).join(' + ') : 'MANGUE DE SAL', 0xffffff).setOrigin(0.5).setScrollFactor(0).setDepth(30);
     this.time.delayedCall(1700, () => { t1.setText('INICIAR!'); t2.destroy(); });
     this.time.delayedCall(2600, () => t1.destroy());
 
@@ -203,6 +228,7 @@ export class Mission extends Phaser.Scene {
     else this.player.hurt();
   }
   addScore(pts: number, x?: number, y?: number) {
+    pts = Math.round(pts * this.scoreMul);
     this.score += pts;
     if (x !== undefined) {
       const t = T(this, x, y!, String(pts), 0xffffff).setOrigin(0.5).setDepth(26);
@@ -292,6 +318,7 @@ export class Mission extends Phaser.Scene {
   }
 
   explode(x: number, y: number, r: number, dmg: number, owner: 'p' | 'e') {
+    if (owner === 'p' && dmg > 0) r *= this.mods.blast * (this.charIdx === 0 ? 1.35 : 1);
     const sc = Math.max(0.5, r / 20);
     const fl = this.add.image(x, y, 'flash').setDepth(9).setBlendMode(Phaser.BlendModes.ADD).setScale(sc * 1.3).setAlpha(0.9);
     this.tweens.add({ targets: fl, alpha: 0, scale: sc * 1.8, duration: 160, onComplete: () => fl.destroy() });
@@ -327,8 +354,10 @@ export class Mission extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------- tiros
-  fireWeapon(x: number, y: number, a: number, def: WDef) {
-    const n = def.pellets ?? 1;
+  fireWeapon(x: number, y: number, a: number, base: WDef) {
+    const q = this.mods, more = q.extra * (base.pellets ? 2 : 1);
+    const def: WDef = { ...base, dmg: base.dmg * q.dmg, pierce: (base.pierce ?? 0) + q.pierce, pellets: (base.pellets ?? 1) + more, arc: base.arc ?? 5 * more };
+    const n = def.pellets!;
     for (let i = 0; i < n; i++) {
       const aa = n > 1 ? a + (i / (n - 1) - 0.5) * ((def.arc ?? 0) * Math.PI / 180) : a;
       this.spawnShot(x, y, aa, def);
@@ -383,10 +412,12 @@ export class Mission extends Phaser.Scene {
     const x = side === 'L' ? this.camX - 14 : this.camX + W + 14;
     let e: any;
     if (type === 'crab') e = new Crab(this, x, GROUND_Y - 2);
+    else if (type === 'hunter') { e = this.hunter = new Hunter(this, x, 60); e.hp = e.maxHp = 14 + this.wave * 2; this.banner('O CACADOR CHEGOU!', 0xff4040, 1600); sfx.alarm(); }
     else if (type === 'para') e = new Soldier(this, this.camX + 50 + Math.random() * (W - 100), -20, 'para');
     else e = new Soldier(this, x, GROUND_Y - 2, type === 'grenadier' ? 'grenadier' : 'rifle');
     if (e instanceof Soldier && type !== 'para') { e.state = 'ATTACK'; e.facing = side === 'L' ? 1 : -1; e.nextShot = this.T + 900; }
     if (tag) e.lockTag = tag;
+    if (e instanceof Soldier) this.maybeElite(e);
     return e;
   }
   runEvent(ev: any) {
@@ -418,7 +449,8 @@ export class Mission extends Phaser.Scene {
     }
   }
   unlock() {
-    this.locked = false; this.lockTag = null;
+    if (this.mode === 'horda') { this.waveClear(); return; }
+    this.locked = false; this.lockTag = null; this.pendingCards++;
     const t = T(this, W - 8, 100, 'AVANCE >', 0xffe040).setOrigin(1, 0.5).setScrollFactor(0).setDepth(30);
     this.tweens.add({ targets: t, alpha: 0, yoyo: true, repeat: 6, duration: 180, onComplete: () => t.destroy() });
   }
@@ -426,6 +458,8 @@ export class Mission extends Phaser.Scene {
   onKilled(e: any, src?: any) {
     this.neutralize(e);
     if (e.isEnemy) {
+      this.kills++; this.gainFury(1 / 18);
+      if (Math.random() < Math.min(0.6, this.mods.boom)) this.time.delayedCall(90, () => this.explode(e.x, e.y - 10, 16, 2, 'p'));
       // Pânico em cadeia (GDD 15.3)
       if (this.T - this.comboLast <= 1500) this.combo++; else this.combo = 1;
       this.comboLast = this.T;
@@ -513,14 +547,14 @@ export class Mission extends Phaser.Scene {
       this.weather = kind;
       this.wind = kind === 'wind' ? -70 : 0;
       if (kind === 'rain') { this.rain.start(); this.darkness.setVisible(true); this.nextLightning = this.T + 2500; }
-      else { this.rain.stop(); this.darkness.setVisible(false); }
+      else { this.rain.stop(); this.darkness.setVisible(this.mut.includes('noite')); }
     });
   }
 
   hunterDown() {
     this.hunter = null;
     this.timer = 60; this.timerAcc = 0;
-    this.banner('CACADOR ABATIDO! TEMPO RECARREGADO', 0x80ff80, 1600);
+    this.banner(this.mode === 'horda' ? 'CACADOR ABATIDO!' : 'CACADOR ABATIDO! TEMPO RECARREGADO', 0x80ff80, 1600);
   }
 
   onPlayerDeath() {
@@ -530,6 +564,7 @@ export class Mission extends Phaser.Scene {
   }
   afterDeath() {
     if (this.lives > 0) { this.lives--; this.player.respawn(); return; }
+    if (this.mode === 'horda' || this.mut.includes('fragil')) { this.gameOver(); return; } // recorde limpo: sem continuar
     this.startContinue();
   }
   startContinue() {
@@ -556,7 +591,7 @@ export class Mission extends Phaser.Scene {
       this.scene.start('Results', {
         score: this.score, hostages: this.hostagesPending, freed: this.hostagesFreed, total: this.hostagesTotal,
         timer: this.timer, deaths: this.deaths, usedKnife: this.usedKnife, usedVehicle: this.usedVehicle,
-        postcard: this.postcard, combo: Math.max(this.postcardCombo, this.maxCombo), char: this.charIdx, continues: this.continues,
+        report: this.report(true), postcard: this.postcard, combo: Math.max(this.postcardCombo, this.maxCombo), char: this.charIdx, continues: this.continues,
       });
     });
   }
@@ -572,7 +607,8 @@ export class Mission extends Phaser.Scene {
       music.duck(this.paused);
       if (this.paused) {
         this.physics.pause(); this.tweens.pauseAll(); this.time.paused = true;
-        this.overlayTexts = [T(this, W / 2, H / 2, 'PAUSA', 0xffffff, 2).setOrigin(0.5).setScrollFactor(0).setDepth(50)];
+        this.overlayTexts = [T(this, W / 2, 84, 'PAUSA', 0xffffff, 2).setOrigin(0.5).setScrollFactor(0).setDepth(50)];
+        CARDS.filter((c) => this.taken[c.id]).forEach((c, i) => this.overlayTexts.push(T(this, i % 2 ? 160 : 40, 104 + Math.floor(i / 2) * 11, `${c.name} X${this.taken[c.id]}`, c.color).setScrollFactor(0).setDepth(50)));
       } else {
         this.physics.resume(); this.tweens.resumeAll(); this.time.paused = false;
         this.overlayTexts.forEach((o) => o.destroy()); this.overlayTexts = [];
@@ -585,6 +621,8 @@ export class Mission extends Phaser.Scene {
 
     this.T += dt;
     const t = this.T;
+    if (this.pendingCards > 0 && t > this.introUntil && !this.player.dead && !this.missionDone) { this.pendingCards--; this.scene.launch('Cards'); this.scene.bringToTop('Cards'); this.scene.pause(); return; }
+    this.tickExtras(t, dt);
 
     this.player.tick(t, dt);
     const near = (o: any) => o.alwaysTick || (o.x > this.camX - 160 && o.x < this.camX + W + 160);
@@ -621,8 +659,8 @@ export class Mission extends Phaser.Scene {
     }
 
     // cronômetro (0 → Caçador, GDD 15.9)
-    if (t > this.introUntil && !this.missionDone) {
-      this.timerAcc += dt;
+    if (t > this.introUntil && !this.missionDone && this.mode !== 'horda') {
+      this.timerAcc += dt * (this.mut.includes('pressa') ? 2 : 1);
       if (this.timerAcc >= 4000) {
         this.timerAcc -= 4000;
         if (this.timer > 0) this.timer--;
@@ -664,6 +702,78 @@ export class Mission extends Phaser.Scene {
     while (this.levelEvents.length && this.camX + W >= this.levelEvents[0].x - 0.5) this.runEvent(this.levelEvents.shift());
   }
 
+  // ------------------------------------------------------------- cartas, fúria, elites e horda
+  takeCard(c: Card) {
+    this.input.keyboard!.resetKeys(); // teclas soltas durante a escolha não ficam presas
+    this.taken[c.id] = (this.taken[c.id] ?? 0) + 1; c.apply(this);
+    this.banner(c.name + '!', c.color, 1100); this.player.invulnUntil = Math.max(this.player.invulnUntil, this.T + 900);
+  }
+  addDrone() { this.drones.push(new Drone(this, this.drones.length)); }
+  gainFury(v: number) {
+    if (this.T < this.rageUntil || this.fury >= 1) return;
+    this.fury = Math.min(1, this.fury + v * this.mods.fury);
+    if (this.fury >= 1) { sfx.fuse(); this.glow(this.focus().x, this.focus().y - 14, 0xff5020, 2.4, 500, 0.8); }
+  }
+  useFury() {
+    if (this.fury < 1 || this.missionDone || this.player.dead) return;
+    this.fury = 0; const p = this.focus();
+    this.banner(HEROES[this.charIdx].fury.split(':')[0] + '!', 0xff8040, 1300);
+    this.flashScreen(0xffa040, 0.5); this.hitstop(90); sfx.alarm();
+    if (this.charIdx === 0) {
+      for (let i = 0; i < 10; i++) this.time.delayedCall(120 + i * 110, () => { const x = this.camX + 16 + ((i * 97) % (W - 32)); this.explode(x, GROUND_Y - 10 - (i % 3) * 26, 26, 5, 'p'); });
+    } else if (this.charIdx === 1) { this.rageUntil = this.T + 7000; this.player.invulnUntil = this.rageUntil; if (this.player.vehicle) this.player.vehicle.repair(3); }
+    else if (this.charIdx === 2) this.rageUntil = this.T + 7000;
+    else {
+      this.targets.getChildren().forEach((e: any) => { if (e.isEnemy && e.alive && this.onScreen(e.x, -20)) e.freeze(5000); });
+      this.eBullets.getChildren().slice().forEach((b: any) => { this.spark(b.x, b.y); b.destroy(); });
+    }
+    this.glow(p.x, p.y - 14, 0xff5020, 4, 600, 0.9);
+  }
+  /** Inimigos especiais: blindado (resiste), veloz (atira em dobro) e bomba (explode ao cair). */
+  maybeElite(e: any) {
+    const c = this.mut.includes('elite') ? 0.45 : this.mode === 'horda' ? Math.min(0.5, (this.wave - 2) * 0.05) : e.lockTag ? 0.15 : 0;
+    if (Math.random() >= c) return;
+    e.elite = Phaser.Utils.Array.GetRandom(['blindado', 'veloz', 'bomba']);
+    e.hp = e.elite === 'blindado' ? 5 : 2; e.scoreVal = 500;
+    e.baseTint = { blindado: 0x80a8ff, veloz: 0xffe860, bomba: 0xff7060 }[e.elite as string]; e.setTint(e.baseTint);
+    if (e.elite === 'blindado') e.setScale(1.18);
+  }
+  startWave() {
+    this.wave++; this.nextWaveAt = 0; this.diffMul = Math.max(0.45, 1.1 - this.wave * 0.035);
+    this.banner(this.wave % 5 === 0 ? `ONDA ${this.wave}: CACADOR!` : `ONDA ${this.wave}`, 0xffe040, 1500);
+    if (this.wave % 4 === 3) this.setWeather('rain'); else if (this.weather === 'rain') this.setWeather('clear');
+    this.runEvent({ lock: 'W' + this.wave, spawn: waveSpawns(this.wave) });
+  }
+  waveClear() {
+    this.lockTag = null; this.cleared = this.wave; this.nextWaveAt = this.T + 2000; sfx.win();
+    this.addScore(1000 * this.wave, this.player.x, this.player.y - 40);
+    this.banner(`ONDA ${this.wave} VENCIDA!`, 0x80ff80, 1400);
+    restock(this, this.wave);
+    this.time.delayedCall(900, () => { this.pendingCards++; });
+  }
+  tickExtras(t: number, dt: number) {
+    if (this.in.furyP) this.useFury();
+    this.drones.forEach((d) => d.follow(t, dt));
+    const p = this.focus();
+    if (this.mods.magnet) for (const k of this.pickups.getChildren() as any[]) {
+      const d = Phaser.Math.Distance.Between(k.x, k.y, p.x, p.y - 10);
+      if (!k.hidden && k.active && d < 80 && d > 4) k.body.setVelocity((p.x - k.x) / d * 170, (p.y - 10 - k.y) / d * 170 - 15);
+    }
+    if (this.mut.includes('roleta') && t > this.introUntil && t > this.nextRoll && !this.player.dead) {
+      this.nextRoll = t + 12000; const id = Phaser.Utils.Array.GetRandom(['M', 'E', 'F', 'R', 'S', 'L', 'FM', 'RS', 'EL', 'EF', 'LM', 'FR']);
+      this.player.inv = [this.player.inv[0]]; this.player.setWeapon(id, 200); this.banner('ROLETA!', 0xff80ff, 900); sfx.fuse();
+    }
+    if (this.mode !== 'horda' || this.missionDone) return;
+    if (this.nextWaveAt && t >= this.nextWaveAt && !this.pendingCards && !this.player.dead) this.startWave();
+    // ninguém da onda pode ficar preso fora da tela
+    for (const e of this.targets.getChildren() as any[]) if (e.lockTag && e.alive && !e.neutralized && !e.para) e.x = Phaser.Math.Clamp(e.x, this.camX - 22, this.camX + W + 22);
+  }
+  report(win: boolean): Report {
+    return { mode: this.mode, score: this.score, kills: this.kills, wave: this.cleared, win, char: this.charIdx, combo: this.maxCombo, continues: this.continues, deaths: this.deaths, freed: this.hostagesFreed,
+      total: this.hostagesTotal, usedKnife: this.usedKnife, usedVehicle: this.usedVehicle, fused: this.fused, cards: Object.values(this.taken).reduce((a, b) => a + b, 0) };
+  }
+  gameOver() { this.scene.stop('HUD'); this.scene.start('GameOver', this.report(false)); }
+
   updateContinue(dt: number) {
     const prev = Math.ceil(this.continueT);
     this.continueT -= dt / 1000;
@@ -684,8 +794,7 @@ export class Mission extends Phaser.Scene {
     }
     if (this.continueT <= 0) {
       this.continueT = -1;
-      this.scene.stop('HUD');
-      this.scene.start('GameOver', { score: this.score });
+      this.gameOver();
     }
   }
 }

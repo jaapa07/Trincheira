@@ -6,9 +6,10 @@ import { hdCam, R, tile } from '../gfx/hd';
 import { Inp } from '../util/input';
 import { sfx } from '../audio/sfx';
 import { CHARS_DEF } from '../gfx/art';
+import { HEROES } from '../data/meta';
 
 export class CharSelect extends Phaser.Scene {
-  inp!: Inp; sel = 0; left = 15; sprites: any[] = []; frame!: any; timeText!: any; nameText!: any; done = false; clicked = false;
+  inp!: Inp; sel = 0; left = 15; sprites: any[] = []; frame!: any; timeText!: any; nameText!: any; furyText!: any; done = false; clicked = false;
   constructor() { super('CharSelect'); }
   create() {
     hdCam(this);
@@ -29,7 +30,8 @@ export class CharSelect extends Phaser.Scene {
       T(this, x, 178, c.name.split(' ')[1], 0xffffff).setOrigin(0.5);
     });
     this.frame = this.add.rectangle(46, 120, 58, 82).setStrokeStyle(2, 0xffe040);
-    this.nameText = T(this, W / 2, 200, '', 0xffe040).setOrigin(0.5);
+    this.nameText = T(this, W / 2, 191, '', 0xffe040).setOrigin(0.5);
+    this.furyText = T(this, W / 2, 202, '', 0xff9050).setOrigin(0.5);
     T(this, W / 2, 214, `< > ESCOLHER   ${okKey()} CONFIRMAR`, 0xc0c0c0).setOrigin(0.5);
   }
   update(_t: number, dt: number) {
@@ -41,7 +43,7 @@ export class CharSelect extends Phaser.Scene {
     this.timeText.setText(String(Math.max(0, Math.ceil(this.left))));
     this.frame.x = 46 + this.sel * 70;
     this.sprites.forEach((s, i) => s.setFrame(i === this.sel ? (Math.floor(this.left * 4) % 2 ? 'stand_up' : 'stand_fwd') : 'stand_fwd'));
-    this.nameText.setText('"' + CHARS_DEF[this.sel].quote + '"');
+    this.nameText.setText(HEROES[this.sel].passive); this.furyText.setText('FURIA - ' + HEROES[this.sel].fury);
     if (I.startP || I.fireP || I.jumpP || this.left <= 0 || this.clicked) {
       this.done = true;
       sfx.crate();

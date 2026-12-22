@@ -9,7 +9,7 @@ import { T } from '../gfx/font';
 export class Soldier extends Ent {
   state = 'IDLE'; st = 0; nextShot = 0; shots = 0; facing = -1; kind: string;
   para: Phaser.GameObjects.Image | null = null; knifeWind = 0; knifeUntil = 0; throwUntil = 0;
-  fleeUntil = 0; dying = false; dieAt = 0;
+  elite = ''; fleeUntil = 0; dying = false; dieAt = 0;
   deathKind = 'shot'; deathStart = 0; landed = false; burnFx: Phaser.GameObjects.Sprite | null = null; nextSweat = 0;
 
   constructor(m: any, x: number, y: number, kind = 'rifle') {
@@ -143,7 +143,7 @@ export class Soldier extends Ent {
 
   attack(t: number) {
     const m = this.m;
-    const mul = m.diffMul;
+    const mul = m.diffMul * (this.elite === 'veloz' ? 0.45 : 1);
     if (this.kind === 'grenadier') {
       const p = m.focus();
       const dx = Phaser.Math.Clamp(p.x - this.x, -170, 170);
@@ -188,6 +188,10 @@ export class Soldier extends Ent {
   die(src?: any) {
     const m = this.m;
     m.onKilled(this, src);
+    if (this.elite) {
+      m.dropRandom(this.x, this.y - 12);
+      if (this.elite === 'bomba') { const x = this.x, y = this.y - 10; m.banner('CUIDADO!', 0xff6040, 500); m.time.delayedCall(550, () => m.explode(this.active ? this.x : x, y, 24, 2, 'e')); }
+    }
     if (this.para) { this.para.destroy(); this.para = null; }
     this.dying = true; this.deathStart = m.T; this.landed = false;
     const k = src?.kind;
